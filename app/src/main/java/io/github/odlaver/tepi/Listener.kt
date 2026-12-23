@@ -55,7 +55,7 @@ class Listener : NotificationListenerService() {
         private set
     private var media: Media? = null
     private var lock: LockLyrics? = null
-    private val crowd = Crowd({ live.secret(it) }) { lock?.crowded() }
+    private val crowd = Crowd({ live.secret(it) }, { keyguard.isKeyguardLocked }) { lock?.crowded() }
     private var note: LyricNote? = null
     private lateinit var prefs: Prefs
     private lateinit var lyrics: Lyrics
@@ -206,6 +206,7 @@ class Listener : NotificationListenerService() {
         val all = try { activeNotifications } catch (_: Exception) { null } ?: return
         val ranks = currentRanking
         crowd.fill(all) { key -> rank(ranks, key) }
+        onInterruptionFilterChanged(currentInterruptionFilter)
         for (sbn in all) if (sbn.packageName != packageName && AppFilter.allowed(prefs, sbn.packageName)) live.posted(sbn)
     }
 
@@ -733,6 +734,8 @@ class Listener : NotificationListenerService() {
         }
         return true
     }
+
+    override fun onInterruptionFilterChanged(filter: Int) { crowd.hushed = filter > INTERRUPTION_FILTER_ALL }
 
     override fun onNotificationPosted(sbn: StatusBarNotification, rankingMap: RankingMap?) {
         if (!prefs.enabled) return

@@ -100,6 +100,7 @@ class LockLyrics(
     }
 
     fun start() {
+        if (latch.lit && !latch.locked) crowd.passed()
         access.over = { pkg, cls -> over(pkg, cls) }
         place()
         latch.start()
@@ -156,6 +157,7 @@ class LockLyrics(
 
     private fun lit() {
         if (!latch.lit) { covered = false; resting = false; main.removeCallbacks(rested) }
+        else if (!latch.locked) crowd.passed()
         update()
     }
 

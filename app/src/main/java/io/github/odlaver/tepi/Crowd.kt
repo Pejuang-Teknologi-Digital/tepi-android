@@ -7,14 +7,19 @@ import android.service.notification.NotificationListenerService.Ranking
 import android.service.notification.StatusBarNotification
 
 // Cards waiting on the lock screen
-class Crowd(private val secret: (StatusBarNotification) -> Secret, private val changed: () -> Unit) {
-    private class Card(val group: String, val summary: Boolean)
+class Crowd(private val secret: (StatusBarNotification) -> Secret, private val locked: () -> Boolean, private val changed: () -> Unit) {
+    // Fresh: came while the phone was locked
+    private class Card(val group: String, val summary: Boolean, var fresh: Boolean)
 
     private val cards = HashMap<String, Card>()
     private val xiaomi = Oem.family == Oem.Family.Xiaomi
 
     // Height of the list, in dp
     private var tall = 0f
+
+    // HyperOS adds a Do Not Disturb card
+    var hushed = false
+        set(v) { if (v != field) { field = v; count() } }
 
     fun fill(all: Array<StatusBarNotification>, rank: (String) -> Ranking?) {
         cards.clear()
@@ -34,13 +39,30 @@ class Crowd(private val secret: (StatusBarNotification) -> Secret, private val c
         count()
     }
 
-    private fun card(sbn: StatusBarNotification) = Card(sbn.groupKey, sbn.notification.flags and Notification.FLAG_GROUP_SUMMARY != 0)
+    // Unlocked: HyperOS drops every older card
+    fun passed() {
+        if (!xiaomi) return
+        for (c in cards.values) c.fresh = false
+        count()
+    }
 
+    // HyperOS stacks loose cards per app
+    private fun card(sbn: StatusBarNotification) = Card(
+        if (xiaomi && sbn.notification.group == null) sbn.packageName + sbn.user.hashCode() else sbn.groupKey,
+        sbn.notification.flags and Notification.FLAG_GROUP_SUMMARY != 0,
+        !xiaomi || locked(),
+    )
+
+    // One fresh card brings its whole group
     private fun count() {
         val children = HashMap<String, Int>()
-        for (c in cards.values) children[c.group] = (children[c.group] ?: 0) + if (c.summary) 0 else 1
-        var sum = 0f
-        for (n in children.values) sum += GAP + if (n > 1) GROUP else SINGLE
+        val shown = HashSet<String>()
+        for (c in cards.values) {
+            if (!c.summary) children[c.group] = (children[c.group] ?: 0) + 1
+            if (c.fresh) shown.add(c.group)
+        }
+        var sum = if (hushed && xiaomi) GAP + HUSHED else 0f
+        for (g in shown) sum += GAP + if ((children[g] ?: 0) > 1) GROUP else SINGLE
         if (sum == tall) return
         tall = sum
         changed()
@@ -70,7 +92,8 @@ class Crowd(private val secret: (StatusBarNotification) -> Secret, private val c
     private companion object {
         // Notification.FLAG_SILENT, Android 16
         const val SILENT = 1 shl 17
-        const val PLAYER = 186f
+        const val PLAYER = 184f
+        const val HUSHED = 84f
         const val SINGLE = 100f
         const val GROUP = 148f
         const val GAP = 11f
