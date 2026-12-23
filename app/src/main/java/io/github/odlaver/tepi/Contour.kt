@@ -24,6 +24,20 @@ class PathPen(private val p: Path) : Pen {
     override fun close() = p.close()
 }
 
+// Radii and reaches of one outline
+class Form {
+    // No shoulders: a plain rounded box
+    var plain = false
+    var sy = 0f
+    var top = 0f
+    var body = 0f
+    var fl = 0f
+    var fr = 0f
+    var el = 0f
+    var er = 0f
+    var eb = 0f
+}
+
 // Neck, fillets, and body in one line
 object Contour {
     // Quarter circle as one cubic
@@ -31,21 +45,36 @@ object Contour {
     // Reach of a smooth corner, in radii
     private const val REACH = 1.28f
 
-    fun outline(p: Pen, l: Float, t: Float, r: Float, b: Float, nl: Float, nr: Float, split: Float, rt: Float, rb: Float, fillet: Float, smooth: Boolean) {
+    private val form = Form()
+
+    fun fit(f: Form, l: Float, t: Float, r: Float, b: Float, nl: Float, nr: Float, split: Float, rt: Float, rb: Float, fillet: Float, smooth: Boolean) {
         val sy = split.coerceIn(t, max(t, b))
         val dl = nl - l
         val dr = r - nr
         val up = sy - t
         val tall = b - sy
-        if (dl + dr < 1f || up < 1f || tall < 1f) { round(p, l, t, r, b, rt, false); return }
+        f.sy = sy
+        f.plain = dl + dr < 1f || up < 1f || tall < 1f
+        if (f.plain) return
         val body = min(rb, min(r - l, tall) / 2)
-        val fl = bend(fillet, dl - body, up)
-        val fr = bend(fillet, dr - body, up)
-        val top = min(min(rt, (nr - nl) / 2), up - max(fl, fr))
+        f.body = body
+        f.fl = bend(fillet, dl - body, up)
+        f.fr = bend(fillet, dr - body, up)
+        f.top = min(min(rt, (nr - nl) / 2), up - max(f.fl, f.fr))
         val half = tall / 2
-        val el = reach(body, min(dl - fl, half), smooth)
-        val er = reach(body, min(dr - fr, half), smooth)
-        val eb = reach(body, min((r - l) / 2, half), smooth)
+        f.el = reach(body, min(dl - f.fl, half), smooth)
+        f.er = reach(body, min(dr - f.fr, half), smooth)
+        f.eb = reach(body, min((r - l) / 2, half), smooth)
+    }
+
+    fun outline(p: Pen, l: Float, t: Float, r: Float, b: Float, nl: Float, nr: Float, split: Float, rt: Float, rb: Float, fillet: Float, smooth: Boolean) {
+        fit(form, l, t, r, b, nl, nr, split, rt, rb, fillet, smooth)
+        if (form.plain) { round(p, l, t, r, b, rt, false); return }
+        val dl = nl - l
+        val dr = r - nr
+        val sy = form.sy; val top = form.top; val body = form.body
+        val fl = form.fl; val fr = form.fr
+        val el = form.el; val er = form.er; val eb = form.eb
         p.move(nl + top, t)
         p.line(nr - top, t)
         corner(p, nr, t, 1f, 0f, 0f, 1f, top, top)
@@ -100,7 +129,7 @@ object Contour {
         return if (f < 1f) 0f else f
     }
 
-    private fun reach(r: Float, room: Float, smooth: Boolean) = if (smooth) min(r * REACH, max(r, room)) else r
+    fun reach(r: Float, room: Float, smooth: Boolean) = if (smooth) min(r * REACH, max(r, room)) else r
 
     // Same midpoint as the circle, longer run-in
     private fun corner(p: Pen, cx: Float, cy: Float, ax: Float, ay: Float, bx: Float, by: Float, r: Float, e: Float) {

@@ -1000,7 +1000,7 @@ class Island(
         now.set(l.value, t.value, r.value, b.value)
         val ring = kind == Kind.Hidden && idle == "ring"
         val body = bodyA.value.coerceIn(0f, 1f)
-        if (kind == Kind.Hidden && shownKind == Kind.Hidden && !ticking && body < 0.01f && !ring && !calibrating) return
+        if (kind == Kind.Hidden && shownKind == Kind.Hidden && !ticking && body < 0.01f && !ring && !calibrating) { glass.warm(canvas); return }
         getLocationOnScreen(loc)
         canvas.save()
         canvas.translate(-loc[0].toFloat(), -loc[1].toFloat())
@@ -1008,7 +1008,8 @@ class Island(
         val p = press.value
         if (p < 0.999f) canvas.scale(p, p, now.centerX(), scr.pill.centerY())
         val k = bubbleK.value.coerceIn(0f, 1f)
-        reshape(k)
+        val quick = glass.quick(canvas)
+        if (quick == null) reshape(k)
         if (body > 0.01f) {
             val tall = scr.pill.height()
             val wide = max(1f, (if (kind == Kind.Panel || shownKind == Kind.Panel || drag == Drag.Open) layout.height() else goal.box.height()) - tall)
@@ -1018,10 +1019,16 @@ class Island(
                 box.set(now.left, split.value + gap.value, now.right, now.bottom)
                 glass.shadow(canvas, box, ui.radiusPanel, body * openness)
             }
-            glass.draw(canvas, shape, inner, now, scr.statusBottom, body, openness, song, prefs.outline || !scr.lens)
+            val edged = prefs.outline || !scr.lens
+            if (quick != null) {
+                build(null, quick, 0f)
+                quick.bubble(bubble.centerX(), bubble.centerY(), if (k > 0.01f) scr.pill.height() / 2 * k else 0f)
+                glass.pour(canvas, quick, now, scr.statusBottom, body, openness, song, edged)
+            } else glass.draw(canvas, shape, inner, now, scr.statusBottom, body, openness, song, edged, if (ticking) ((grown() - 0.9f) * 10f).coerceIn(0f, 1f) else 1f)
         }
         if (ring) drawRing(canvas, 1f - body)
-        canvas.clipPath(shape)
+        val whole = canvas.save()
+        trim(canvas)
         if (kind == Kind.Hidden && idle == "pill" && prefs.idleEyes && !calibrating && drag == Drag.None) drawEyes(canvas, body)
         val a = contentA.value.coerceIn(0f, 1f)
         val pulling = drag == Drag.Open || drag == Drag.Close
@@ -1033,13 +1040,37 @@ class Island(
             box.set(mix(heroA.left, heroB.left, q), mix(heroA.top, heroB.top, q), mix(heroA.right, heroB.right, q), mix(heroA.bottom, heroB.bottom, q))
             fly.drawHero(canvas, box, body)
         }
+        canvas.restoreToCount(whole)
         val sec = second
         if (k > 0.05f && sec != null && shownKind == Kind.Compact) {
+            if (k < 0.99f) {
+                edge.rewind()
+                edge.addCircle(bubble.centerX(), bubble.centerY(), scr.pill.height() / 2 * k, Path.Direction.CW)
+                canvas.clipPath(edge)
+            }
             box.set(bubble)
             sec.drawBubble(canvas, box, k * a)
         }
         canvas.restore()
         if (calibrating) drawGuide(canvas)
+    }
+
+    // Rounded boxes clip without a mask
+    private val edge = Path()
+    private val radii = FloatArray(8)
+    private fun trim(c: Canvas) {
+        val wide = now.width() - neck.value > 1f
+        val low = min(if (wide) radB.value else rad.value, min(now.width(), now.height()) / 2)
+        for (i in 0..7) radii[i] = if (wide && i < 4) 0f else low
+        edge.rewind()
+        edge.addRoundRect(now, radii, Path.Direction.CW)
+        c.clipPath(edge)
+        if (!wide || flyer == null) return
+        // The cover stays off the shoulders
+        val left = neckLeft(now, neck.value)
+        val foot = min(split.value, now.bottom)
+        c.clipOutRect(now.left, now.top, left, foot)
+        c.clipOutRect(left + neck.value, now.top, now.right, foot)
     }
 
     private fun layer(c: Canvas, s: Scene?, k: Kind, a: Float, pages: List<Scene>) {
@@ -1164,12 +1195,13 @@ class Island(
         if (same) return
         shapeKey[shaped.size] = k
         shape.rewind()
-        build(pen, 0f)
-        if (glass.thick) { inner.rewind(); build(innerPen, ui.dp(1.5f)) }
+        build(pen, null, 0f)
+        if (glass.thick) { inner.rewind(); build(innerPen, null, ui.dp(1.5f)) }
         if (k > 0.01f) shape.addCircle(bubble.centerX(), bubble.centerY(), scr.pill.height() / 2 * k, Path.Direction.CW)
     }
 
-    private fun build(p: Pen, i: Float) {
+    // Same numbers for the path and the shader
+    private fun build(p: Pen?, s: GlassShader?, i: Float) {
         val w = now.width()
         val nk = neck.value.coerceIn(0f, max(0f, w))
         val nl = neckLeft(now, nk)
@@ -1178,11 +1210,15 @@ class Island(
         val g = gap.value
         if (g > 0.5f && now.bottom - split.value > 1f) {
             // Floating card under a separate pill
-            Contour.round(p, nl + i, now.top + i, nl + nk - i, min(split.value, now.top + scr.pill.height()) - i, rad.value - i, false)
+            val low = min(split.value, now.top + scr.pill.height())
+            s?.card(now.left, now.right, now.bottom, nl, nl + nk, now.top, low, rad.value, split.value + g, rb, rb >= big)
+            if (p == null) return
+            Contour.round(p, nl + i, now.top + i, nl + nk - i, low - i, rad.value - i, false)
             Contour.round(p, now.left + i, split.value + g + i, now.right - i, now.bottom - i, rb - i, rb >= big)
             return
         }
-        Contour.outline(p, now.left + i, now.top + i, now.right - i, now.bottom - i, nl + i, nl + nk - i, split.value + i, rad.value - i, rb - i, ui.dp(12f) + i, rb >= big)
+        s?.outline(now.left, now.top, now.right, now.bottom, nl, nl + nk, split.value, rad.value, rb, ui.dp(12f), rb >= big)
+        if (p != null) Contour.outline(p, now.left + i, now.top + i, now.right - i, now.bottom - i, nl + i, nl + nk - i, split.value + i, rad.value - i, rb - i, ui.dp(12f) + i, rb >= big)
     }
 
     // Touch

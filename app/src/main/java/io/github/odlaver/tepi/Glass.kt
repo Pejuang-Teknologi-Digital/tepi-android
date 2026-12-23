@@ -12,6 +12,7 @@ import android.graphics.Path
 import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Shader
+import android.os.Build
 import kotlin.math.PI
 import kotlin.math.ceil
 import kotlin.math.floor
@@ -38,9 +39,23 @@ class Glass(private val ui: Ui, private val prefs: Prefs) {
     private var dense = 255
     private var backdrop: Bitmap? = null
     private var poolOf = 0
+    private var tintOf = 0
+    // Paths take over when it cannot compile
+    private val shader = if (Build.VERSION.SDK_INT >= 33) try { GlassShader() } catch (_: RuntimeException) { null } else null
 
     // Second edge inside the first
     val thick get() = liquid || frost
+
+    // Hardware canvas only
+    fun quick(c: Canvas) = if (c.isHardwareAccelerated) shader else null
+
+    // Compiles unseen, before the first opening
+    private var warm = false
+    fun warm(c: Canvas) {
+        if (warm) return
+        warm = true
+        quick(c)?.let { it.outline(0f, 0f, 1f, 1f, 0f, 1f, 0f, 0f, 0f, 0f, false); it.draw(c, RectF(0f, 0f, 1f, 1f), 0f, 0f, 0f) }
+    }
 
     // Open panels are denser than pills
     fun style(dark: Boolean, base: Int, material: String, panel: Float) {
@@ -48,41 +63,71 @@ class Glass(private val ui: Ui, private val prefs: Prefs) {
         frost = material == "frost"
         solid = prefs.opacity * 255 / 100
         dense = max(solid, (panel * 255).toInt())
+        val high = if (thick) shade(base, if (dark) 0.04f else 0.02f) else base
+        val deep = if (thick) shade(base, if (dark) 0f else -0.02f) else base
         body.color = base
-        body.shader = if (thick) LinearGradient(0f, 0f, 0f, 1f, shade(base, if (dark) 0.04f else 0.02f), shade(base, if (dark) 0f else -0.02f), Shader.TileMode.CLAMP) else null
+        body.shader = if (thick) LinearGradient(0f, 0f, 0f, 1f, high, deep, Shader.TileMode.CLAMP) else null
         veil.shader = LinearGradient(0f, 0f, 0f, 1f, intArrayOf(base, clear(base, VEIL)), floatArrayOf(0f, 1f), Shader.TileMode.CLAMP)
         // Top light, faint bounce at the bottom
-        val hi = Color.argb(if (dark) SHEEN else 150, 255, 255, 255)
-        val low = Color.argb(if (dark) 16 else 60, 255, 255, 255)
+        hiA = if (dark) SHEEN else 150
+        lowA = if (dark) 16 else 60
+        sweepA = if (dark) 44 else 120
+        val hi = Color.argb(hiA, 255, 255, 255)
+        val low = Color.argb(lowA, 255, 255, 255)
         sheen.shader = if (liquid) LinearGradient(0f, 0f, 0f, 1f, hi, clear(hi, 0f), Shader.TileMode.CLAMP) else null
         bounce.shader = if (liquid) LinearGradient(0f, 0f, 0f, 1f, clear(low, 0f), low, Shader.TileMode.CLAMP) else null
-        sweep.shader = LinearGradient(0f, 0f, 1f, 0.35f, intArrayOf(Color.TRANSPARENT, Color.argb(if (dark) 44 else 120, 255, 255, 255), Color.TRANSPARENT),
+        sweep.shader = LinearGradient(0f, 0f, 1f, 0.35f, intArrayOf(Color.TRANSPARENT, Color.argb(sweepA, 255, 255, 255), Color.TRANSPARENT),
             null, Shader.TileMode.CLAMP)
         rim.strokeWidth = ui.dp(1f)
         // Edge light: bright corner, quiet sides
-        rim.shader = if (liquid) LinearGradient(0f, 0f, 1f, 1f, intArrayOf(
-            if (dark) Color.argb(170, 255, 255, 255) else Color.argb(240, 255, 255, 255),
-            if (dark) Color.argb(16, 255, 255, 255) else Color.argb(28, 0, 0, 0),
-            if (dark) Color.argb(16, 255, 255, 255) else Color.argb(28, 0, 0, 0),
-            if (dark) Color.argb(80, 255, 255, 255) else Color.argb(170, 255, 255, 255),
-        ), floatArrayOf(0f, 0.32f, 0.7f, 1f), Shader.TileMode.CLAMP) else null
+        val stops = if (dark) intArrayOf(Color.argb(170, 255, 255, 255), Color.argb(16, 255, 255, 255), Color.argb(16, 255, 255, 255), Color.argb(80, 255, 255, 255))
+        else intArrayOf(Color.argb(240, 255, 255, 255), Color.argb(28, 0, 0, 0), Color.argb(28, 0, 0, 0), Color.argb(170, 255, 255, 255))
+        rim.shader = if (liquid) LinearGradient(0f, 0f, 1f, 1f, stops, floatArrayOf(0f, 0.32f, 0.7f, 1f), Shader.TileMode.CLAMP) else null
         glow.strokeWidth = ui.dp(4f)
         glow.shader = rim.shader
         rim.color = if (dark) Color.argb(if (frost) 40 else 46, 255, 255, 255) else Color.argb(36, 0, 0, 0)
         lip.strokeWidth = ui.dp(0.5f)
         lip.color = if (dark) Color.argb(26, 255, 255, 255) else Color.argb(64, 255, 255, 255)
         poolOf = 0
+        tintOf = 0
+        shader?.let {
+            it.tones(high, deep, base)
+            it.lines(ui.dp(0.5f), ui.dp(2f), ui.dp(1.5f), ui.dp(0.25f))
+            if (!liquid) stops.fill(rim.color or (255 shl 24))
+            it.rim(FloatArray(4) { i -> Color.alpha(stops[i]) / 255f }, FloatArray(4) { i -> Color.alpha(stops[i]) * Color.red(stops[i]) / 65025f })
+        }
     }
+
+    // Light strengths, 0..255
+    private var hiA = 0
+    private var lowA = 0
+    private var sweepA = 0
 
     // Small blurred cover behind the music panel
     fun backdrop(b: Bitmap?) {
         if (b === backdrop) return
         backdrop = b
         cover.shader = b?.let { BitmapShader(it, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP) }
+        shader?.cover(b)
+    }
+
+    // Same layers as draw, in one pass
+    fun pour(c: Canvas, s: GlassShader, now: RectF, top: Float, a: Float, open: Float, music: Float, edged: Boolean) {
+        val w = max(1f, now.width())
+        val h = max(1f, now.height())
+        val art = backdrop
+        if (art != null) s.art(now.centerX(), now.centerY(), art.width / max(w, h), art.width / 2f, top, now.bottom - top)
+        if (tintOf != ui.accent) { tintOf = ui.accent; s.accent(ui.accent) }
+        if (liquid) s.light(min(h * 0.42f, ui.dp(72f)), hiA / 255f * a * (1f - (1f - LIT) * open), min(h * 0.22f, ui.dp(40f)), lowA / 255f * a)
+        else s.light(1f, 0f, 1f, 0f)
+        val band = w * 0.45f
+        s.sweep(now.left - band + (w + band) * open, band, if (liquid && open > 0.02f && open < 0.98f) sweepA / 255f * a * sin(PI * open).toFloat() else 0f)
+        s.edges(if (thick || edged) rim.alpha / 255f * a else 0f, if (liquid) GLOW / 255f * a else 0f, if (thick) lip.alpha / 255f * a else 0f)
+        s.draw(c, now, (solid + (dense - solid) * open) / 255f * a, if (art != null) a * music else 0f, if (thick) POOL * a * music else 0f)
     }
 
     // open runs from compact to full panel
-    fun draw(c: Canvas, shape: Path, inner: Path, now: RectF, top: Float, a: Float, open: Float, music: Float, edged: Boolean) {
+    fun draw(c: Canvas, shape: Path, inner: Path, now: RectF, top: Float, a: Float, open: Float, music: Float, edged: Boolean, rest: Float) {
         val w = max(1f, now.width())
         val h = max(1f, now.height())
         body.shader?.let { m.setScale(1f, h); m.postTranslate(0f, now.top); it.setLocalMatrix(m) }
@@ -129,11 +174,11 @@ class Glass(private val ui: Ui, private val prefs: Prefs) {
         }
         if (!thick && !edged) return
         rim.shader?.let { m.setScale(w, h); m.postTranslate(now.left, now.top); it.setLocalMatrix(m) }
-        // Inner half of a wide stroke
-        if (liquid) {
+        // Inner half of a wide stroke, once settled
+        if (liquid && rest > 0f) {
             c.save()
             c.clipPath(shape)
-            glow.alpha = (90 * a).toInt()
+            glow.alpha = (GLOW * a * rest).toInt()
             c.drawPath(shape, glow)
             c.restore()
         }
@@ -141,9 +186,9 @@ class Glass(private val ui: Ui, private val prefs: Prefs) {
         rim.alpha = (line * a).toInt()
         c.drawPath(shape, rim)
         rim.alpha = line
-        if (thick) {
+        if (thick && rest > 0f) {
             val edge = lip.alpha
-            lip.alpha = (edge * a).toInt()
+            lip.alpha = (edge * a * rest).toInt()
             c.drawPath(inner, lip)
             lip.alpha = edge
         }
@@ -204,6 +249,7 @@ class Glass(private val ui: Ui, private val prefs: Prefs) {
         private const val LIT = 0.45f
         private const val VEIL = 0.72f
         private const val POOL = 0.14f
+        private const val GLOW = 90
         private const val TINY = 24
 
         // Where small text has the least contrast
