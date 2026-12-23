@@ -156,7 +156,7 @@ class MainActivity : Page() {
     override fun build() {
         val run = running()
         val half = stage
-        if (half == null) col.addView(hero(run), LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+        if (half == null) col.addView(hero(run), LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = brow })
         else { half.removeAllViews(); half.addView(hero(run), FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT)) }
         val all = Grants.all(this)
         if (Access.paused(this)) {

@@ -7,7 +7,9 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.res.ColorStateList
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
@@ -115,12 +117,17 @@ abstract class Page : Activity() {
     // Large font or a tiny screen
     protected val tight get() = resources.configuration.run { fontScale > 1.15f || screenWidthDp < 340 }
 
+    // Kept clear for the island's lyric row
+    protected val brow get() = if (!wide && Listener.connected && prefs.enabled && prefs.lyrics) dpi(24f) else 0
+
     // Stays on top while the rows scroll
     protected fun pin(v: View) {
         v.setBackgroundColor(paper)
         v.outlineProvider = null
         v.translationZ = 1f
         col.addView(v, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+        lane.brow = brow
+        lane.paint.color = paper
         lane.lid = v
     }
 
@@ -635,8 +642,17 @@ private class Column(context: Context, private val side: Int, private val most: 
 // Scroller with one pinned child
 private class Lane(context: Context) : ScrollView(context) {
     var lid: View? = null
+    var brow = 0
+    val paint = Paint()
 
-    private fun stick() { lid?.let { it.translationY = maxOf(0, scrollY - it.top).toFloat() } }
+    private fun stick() { lid?.let { it.translationY = maxOf(0, scrollY + brow - it.top).toFloat() } }
+
+    // Rows stay hidden above the pinned child
+    override fun dispatchDraw(c: Canvas) {
+        super.dispatchDraw(c)
+        val from = maxOf(scrollY, lid?.top ?: return)
+        if (from < scrollY + brow) c.drawRect(0f, from.toFloat(), width.toFloat(), (scrollY + brow).toFloat(), paint)
+    }
 
     override fun onScrollChanged(x: Int, y: Int, oldX: Int, oldY: Int) {
         super.onScrollChanged(x, y, oldX, oldY)
@@ -650,7 +666,7 @@ private class Lane(context: Context) : ScrollView(context) {
 
     // Focused rows stop below it
     override fun computeScrollDeltaToGetChildRectOnScreen(rect: Rect): Int {
-        lid?.let { rect.top -= it.height }
+        lid?.let { rect.top -= it.height + brow }
         return super.computeScrollDeltaToGetChildRectOnScreen(rect)
     }
 }
