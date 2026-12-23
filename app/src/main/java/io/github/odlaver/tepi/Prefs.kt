@@ -6,11 +6,14 @@ import android.content.SharedPreferences
 class Prefs(context: Context) {
     val sp: SharedPreferences = context.getSharedPreferences("tepi", Context.MODE_PRIVATE)
 
-    fun bool(key: String, def: Boolean) = sp.getBoolean(key, def)
+    // Hand-edited imports may hold other types
+    private inline fun <T> read(def: T, get: () -> T): T = try { get() } catch (_: ClassCastException) { def }
+
+    fun bool(key: String, def: Boolean) = read(def) { sp.getBoolean(key, def) }
     fun set(key: String, v: Boolean) = sp.edit().putBoolean(key, v).apply()
-    fun int(key: String, def: Int) = sp.getInt(key, def)
+    fun int(key: String, def: Int) = read(def) { sp.getInt(key, def) }
     fun set(key: String, v: Int) = sp.edit().putInt(key, v).apply()
-    fun str(key: String, def: String) = sp.getString(key, def) ?: def
+    fun str(key: String, def: String) = read(def) { sp.getString(key, def) ?: def }
     fun set(key: String, v: String) = sp.edit().putString(key, v).apply()
 
     // Master switch: island and every feature

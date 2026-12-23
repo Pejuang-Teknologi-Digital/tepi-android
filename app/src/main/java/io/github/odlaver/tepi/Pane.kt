@@ -147,8 +147,6 @@ class Pane : Page() {
                 when (val x = v.get(k)) {
                     is Boolean -> e.putBoolean(k, x)
                     is Int -> e.putInt(k, x)
-                    is Long -> e.putLong(k, x)
-                    is Double -> e.putFloat(k, x.toFloat())
                     is String -> e.putString(k, x)
                 }
             }
@@ -487,7 +485,7 @@ class Pane : Page() {
         private const val SYSTEM = "system"
         private val PRIVATE = listOf(
             "pc.", "kulia", "hide.until", "hint.", "listener.", "otp.at", "otp.masked", "timer.", "pray.told", "class.told", "class.next",
-            "drink.count", "drink.day", "once", "update.seen", "update.last", "update.tried", "bank.", "tour.", "practice.", "notion.", "banner.apps", "music.pkg",
+            "drink.count", "drink.day", "once", "update.seen", "update.last", "update.tried", "bank.", "tour.", "practice.", "notion.", "banner.apps", "music.pkg", "apps.",
         )
 
         // Near-black, deep tones, two light ones
