@@ -8,10 +8,10 @@ import android.graphics.PixelFormat
 import android.graphics.Rect
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
+import android.os.SystemClock
 import android.text.InputType
 import android.view.Gravity
 import android.view.KeyEvent
-import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
@@ -29,11 +29,16 @@ import kotlin.math.max
 class Input(context: Context, private val type: Int, private val ui: Ui, private val grown: (Int) -> Unit) : LinearLayout(context) {
     private val wm = context.getSystemService(WindowManager::class.java)
     private var shown = false
+    private var up = false
     private var wide = 0
     private var at = 0
     private val cut = Rect()
     private var done: ((String) -> Unit)? = null
     private var back: Back? = null
+    // Unsent text waits for the same question
+    private var draft = ""
+    private var about = ""
+    private var leftAt = 0L
     private val hint = TextView(context)
     private val field = EditText(context)
     private lateinit var cancel: TextView
@@ -57,7 +62,7 @@ class Input(context: Context, private val type: Int, private val ui: Ui, private
         field.setOnEditorActionListener { _, id, _ -> if (id == EditorInfo.IME_ACTION_SEND) { finish(true); true } else false }
         addView(field, LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = ui.s8.toInt() })
         val row = LinearLayout(context).apply { orientation = HORIZONTAL; gravity = Gravity.END }
-        cancel = button(context.getString(R.string.cancel)) { finish(false) }
+        cancel = button(context.getString(R.string.cancel)) { field.text.clear(); finish(false) }
         send = button(context.getString(R.string.send)) { finish(true) }
         row.addView(cancel)
         row.addView(send, LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = ui.s8.toInt() })
@@ -76,8 +81,8 @@ class Input(context: Context, private val type: Int, private val ui: Ui, private
         setOnClickListener { onClick() }
     }
 
-    // Theme can change between shows
-    private fun paint() {
+    // Theme can change at any time
+    fun paint() {
         hint.setTextColor(ui.sub)
         field.setTextColor(ui.ink)
         field.setHintTextColor(ui.faint)
@@ -91,19 +96,26 @@ class Input(context: Context, private val type: Int, private val ui: Ui, private
     // Height it needs, before it shows
     fun fill(hintText: String, initial: String, width: Int): Int {
         paint()
+        val fresh = SystemClock.elapsedRealtime() - leftAt < DRAFT_MS
         hint.text = hintText
-        field.setText(initial)
-        field.setSelection(initial.length)
+        field.setText(if (initial.isEmpty() && fresh && about == hintText) draft else initial)
+        field.setSelection(field.length())
+        fit(width)
+        layout(0, 0, measuredWidth, measuredHeight)
+        return measuredHeight
+    }
+
+    fun fit(width: Int): Int {
         wide = width
         measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
-        layout(0, 0, measuredWidth, measuredHeight)
         return measuredHeight
     }
 
     fun show(x: Int, y: Int, onDone: (String) -> Unit) {
         val lp = WindowManager.LayoutParams(
             wide, WindowManager.LayoutParams.WRAP_CONTENT, type,
-            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH,
+            // Touches outside reach the island and apps
+            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
             PixelFormat.TRANSLUCENT,
         ).apply {
             gravity = Gravity.TOP or Gravity.LEFT
@@ -114,17 +126,30 @@ class Input(context: Context, private val type: Int, private val ui: Ui, private
             // Same origin as the island
             if (Build.VERSION.SDK_INT >= 30) { layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS; fitInsetsTypes = 0 }
             else if (Build.VERSION.SDK_INT >= 28) layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            steady()
         }
         at = y
         // Refused window counts as cancelled
         try { wm.addView(this, lp) } catch (_: Exception) { onDone(""); return }
         done = onDone
+        up = true
         shown = true
         if (Build.VERSION.SDK_INT >= 33) back = Back(this) { finish(false) }
         field.requestFocus()
         field.postDelayed({
             context.getSystemService(InputMethodManager::class.java).showSoftInput(field, InputMethodManager.SHOW_IMPLICIT)
         }, 120)
+    }
+
+    // The screen turned under it
+    fun move(x: Int, y: Int) {
+        val lp = layoutParams as? WindowManager.LayoutParams ?: return
+        if (!shown) return
+        lp.width = wide
+        lp.x = x
+        lp.y = y
+        at = y
+        try { wm.updateViewLayout(this, lp) } catch (_: Exception) { }
     }
 
     // Faded, and cut at the body's edge
@@ -144,7 +169,11 @@ class Input(context: Context, private val type: Int, private val ui: Ui, private
         shown = false
         if (Build.VERSION.SDK_INT >= 33) back?.off()
         back = null
-        val text = if (send) field.text.toString().trim() else ""
+        val typed = field.text.toString()
+        val text = if (send) typed.trim() else ""
+        draft = if (send) "" else typed
+        about = hint.text.toString()
+        leftAt = SystemClock.elapsedRealtime()
         context.getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(field.windowToken, 0)
         // Fades with the island's content
         postDelayed(off, 120)
@@ -153,14 +182,17 @@ class Input(context: Context, private val type: Int, private val ui: Ui, private
         cb?.invoke(text)
     }
 
-    private val off = Runnable { try { wm.removeView(this) } catch (_: Exception) { } }
+    private val off = Runnable {
+        if (up) try { wm.removeViewImmediate(this) } catch (_: Exception) { }
+        up = false
+    }
 
     fun leave() = finish(false)
 
     fun close() {
         leave()
         removeCallbacks(off)
-        if (isAttachedToWindow) off.run()
+        off.run()
     }
 
     // Android 15 and older still send this
@@ -169,10 +201,8 @@ class Input(context: Context, private val type: Int, private val ui: Ui, private
         return super.dispatchKeyEvent(event)
     }
 
-    @SuppressLint("ClickableViewAccessibility")
-    override fun onTouchEvent(event: MotionEvent): Boolean {
-        if (event.actionMasked == MotionEvent.ACTION_OUTSIDE) { finish(false); return true }
-        return super.onTouchEvent(event)
+    private companion object {
+        const val DRAFT_MS = 10 * 60_000L
     }
 }
 

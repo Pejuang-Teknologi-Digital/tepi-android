@@ -83,7 +83,8 @@ class MessageScene(host: Host) : Scene(host) {
     // Newest first, timed from its turn
     private fun lead(): Message? {
         if (!shown) left?.let { k -> left = null; queue.removeAll { it.key == k } }
-        while (queue.isNotEmpty() && queue[0].stale()) queue.removeAt(0)
+        // The one being answered never expires
+        while (!replying && queue.isNotEmpty() && queue[0].stale()) queue.removeAt(0)
         val m = queue.firstOrNull()
         if (m !== active) {
             active = m

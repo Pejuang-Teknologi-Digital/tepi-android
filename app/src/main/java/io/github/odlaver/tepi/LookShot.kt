@@ -65,7 +65,7 @@ object Wall {
 @SuppressLint("ViewConstructor")
 class LookShot(context: Context, private val prefs: Prefs, private val kind: String, private val cover: Bitmap? = null, private val lens: Boolean = true) : View(context) {
     private val ui = Ui(context)
-    private val glass = Glass(ui, prefs, kind !in MATERIALS && Oem.island(context))
+    private val glass = Glass(ui, prefs).apply { shut = kind !in MATERIALS && Oem.island(context) }
     private val d = resources.displayMetrics.density
     private val night = Wall.night(context)
     private val phone = resources.configuration.smallestScreenWidthDp * d

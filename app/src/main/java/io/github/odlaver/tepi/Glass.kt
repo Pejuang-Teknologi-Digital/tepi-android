@@ -21,7 +21,9 @@ import kotlin.math.min
 import kotlin.math.sin
 
 // What the island is made of
-class Glass(private val ui: Ui, private val prefs: Prefs, private val shut: Boolean = false) {
+class Glass(private val ui: Ui, private val prefs: Prefs) {
+    // Solid beside the camera
+    var shut = false
     private val body = Paint(Paint.ANTI_ALIAS_FLAG)
     private val lid = Paint(Paint.ANTI_ALIAS_FLAG)
     private val veil = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -125,8 +127,7 @@ class Glass(private val ui: Ui, private val prefs: Prefs, private val shut: Bool
         val band = w * 0.45f
         s.sweep(now.left - band + (w + band) * open, band, if (liquid && open > 0.02f && open < 0.98f) sweepA / 255f * a * sin(PI * open).toFloat() else 0f)
         s.edges(if (thick || edged) rim.alpha / 255f * a else 0f, if (liquid) GLOW / 255f * a else 0f, if (thick) lip.alpha / 255f * a else 0f)
-        // Solid by the camera, glass below
-        if (shut) s.lid(top, ui.s16, a)
+        s.lid(if (shut) top else -1e5f, ui.s16, a)
         s.draw(c, now, (solid + (dense - solid) * open) / 255f * a, if (art != null) a * music else 0f, if (thick) POOL * a * music else 0f)
     }
 

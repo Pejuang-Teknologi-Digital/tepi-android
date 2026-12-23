@@ -225,14 +225,15 @@ class Screen(private val view: View, private val display: Display, private val u
 
     private fun shape(cut: DisplayCutout?) {
         val pad = PAD_DP.dp
-        val tall = max(hole.height() + pad * 2, ui.dp(if (shared) SHARED_DP else PILL_DP))
         // Same air above and below the lens
+        val tall = max(hole.bottom + pad - max(0f, hole.top - pad), ui.dp(if (shared) SHARED_DP else PILL_DP))
         val top = max(0f, hole.centerY() - tall / 2)
         pill.set(hole.left - pad, top, hole.right + pad, top + tall)
         statusBottom = max(pill.bottom, barTop(cut))
-        wingBase = if (shared) ui.dp(SHARED_WING_DP) else max(pill.height() * 1.3f, ui.dp(36f))
+        wingBase = if (shared) max(pill.height() * 1.14f, ui.dp(SHARED_WING_DP)) else max(pill.height() * 1.3f, ui.dp(36f))
         // Idle pill hugs the camera
-        val rw = pill.height() * if (prefs.idleEyes) 3.4f else 2.2f
+        val snug = pill.height() * if (prefs.idleEyes) 3.4f else 2.2f
+        val rw = if (shared) max(snug, pill.width() + wingBase * 2) else snug
         val gap = ui.s4
         rest.set(hole.centerX() - rw / 2, pill.top, hole.centerX() + rw / 2, pill.bottom)
         if (rest.left < gap) rest.offset(gap - rest.left, 0f)
