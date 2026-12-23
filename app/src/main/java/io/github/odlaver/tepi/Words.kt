@@ -2,6 +2,7 @@ package io.github.odlaver.tepi
 
 import android.content.Context
 import android.text.format.DateFormat
+import android.text.format.DateUtils
 import java.util.Date
 
 // Same texts for cards and notifications
@@ -23,6 +24,10 @@ object Words {
     fun lesson(c: Context, s: ClassSlot): Pair<String, String> =
         c.getString(if (s.exam) R.string.exam_soon else R.string.class_soon, s.title) to
             listOf(time(s.start, c), s.room.ifEmpty { if (s.online) "Online" else "" }).filter { it.isNotEmpty() }.joinToString(" · ")
+
+    // Time today, date before that
+    fun stamp(c: Context, at: Long): String = DateUtils.formatDateTime(c, at,
+        if (DateUtils.isToday(at)) DateUtils.FORMAT_SHOW_TIME else DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_ABBREV_MONTH or DateUtils.FORMAT_NO_YEAR)
 
     // Follows the 12 or 24 hour setting
     fun time(at: Long, c: Context? = Listener.instance): String =

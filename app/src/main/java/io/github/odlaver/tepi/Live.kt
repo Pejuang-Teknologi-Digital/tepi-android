@@ -34,6 +34,8 @@ class LiveItem(
     val short: String = "",
     val chrono: Boolean = false,
     val secret: Secret = Secret.Open,
+    // "Open" with the app's own name
+    val open: String = "",
 ) {
     // Worked out once, read on every draw
     val labels = actions.map { it.title.toString() }
@@ -132,6 +134,7 @@ class Live(private val context: Context, private val prefs: Prefs, private val i
             if (kind == LiveKind.Promoted && Build.VERSION.SDK_INT >= 36) n.shortCriticalText.orEmpty() else "",
             chrono,
             secret(sbn),
+            if (kind == LiveKind.Nav) context.getString(R.string.open_app, app(sbn.packageName).name) else "",
         )
     }
 

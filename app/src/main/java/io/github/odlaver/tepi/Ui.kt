@@ -96,14 +96,15 @@ class Ui(context: Context) {
     private val tmp = RectF()
 
     // Recolour for theme and accent
-    fun restyle(dark: Boolean, base: Int, accent: Int, panelWidthDp: Int, radiusDp: Int) {
+    fun restyle(dark: Boolean, base: Int, accent: Int, panelWidthDp: Int, radiusDp: Int, worst: Int = base) {
         this.dark = dark
         val t = if (dark) Color.rgb(245, 245, 247) else Color.rgb(20, 20, 22)
         val f = if (dark) Color.WHITE else Color.BLACK
         ink = t
-        sub = Color.argb(if (dark) 158 else 170, Color.red(t), Color.green(t), Color.blue(t))
-        faint = Color.argb(if (dark) 136 else 152, Color.red(t), Color.green(t), Color.blue(t))
         fill = Color.argb(if (dark) 28 else 20, Color.red(f), Color.green(f), Color.blue(f))
+        val card = Tint.mix(worst, f, Color.alpha(fill) / 255f)
+        sub = quiet(t, if (dark) 158 else 170, card)
+        faint = quiet(t, if (dark) 136 else 152, card)
         fillStrong = Color.argb(if (dark) 46 else 34, Color.red(f), Color.green(f), Color.blue(f))
         line = Color.argb(if (dark) 23 else 26, Color.red(f), Color.green(f), Color.blue(f))
         surface = base
@@ -115,6 +116,13 @@ class Ui(context: Context) {
         tileDark.color = surface
         panelMax = dp(panelWidthDp.toFloat())
         radiusPanel = dp(radiusDp.toFloat())
+    }
+
+    // Faint as asked, never under 4.5:1
+    private fun quiet(t: Int, from: Int, on: Int): Int {
+        var a = from
+        while (a < 255 && Tint.contrast(Tint.mix(on, t, a / 255f), on) < 4.6f) a++
+        return Color.argb(a, Color.red(t), Color.green(t), Color.blue(t))
     }
 
     fun alpha(color: Int, a: Float) = Color.argb((Color.alpha(color) * a).toInt().coerceIn(0, 255), Color.red(color), Color.green(color), Color.blue(color))

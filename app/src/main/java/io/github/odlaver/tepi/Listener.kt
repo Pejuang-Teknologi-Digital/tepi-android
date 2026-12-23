@@ -37,7 +37,6 @@ import io.github.odlaver.tepi.scene.Knob
 import io.github.odlaver.tepi.scene.NavScene
 import io.github.odlaver.tepi.scene.PrivacyScene
 import io.github.odlaver.tepi.scene.ProgressScene
-import io.github.odlaver.tepi.scene.Glyph
 import io.github.odlaver.tepi.scene.Message
 import io.github.odlaver.tepi.scene.NoteRow
 import io.github.odlaver.tepi.scene.PrayerRow
@@ -332,7 +331,7 @@ class Listener : NotificationListenerService() {
         val v = verse ?: return
         if (prefs.lockLyrics || !v.synced || media?.playing != true || !Power.screenOn || prefs.bool("hint.lock", false) || !keyguard.isKeyguardLocked) return
         prefs.set("hint.lock", true)
-        alert(Alert("lyrics", getString(R.string.lock_offer), getString(R.string.lock_offer_sub), Glyph.Eye, listOf(
+        alert(Alert("lyrics", getString(R.string.lock_offer), getString(R.string.lock_offer_sub), Icon.Lyrics, listOf(
             Action(getString(R.string.turn_on), primary = true, icon = Icon.Lyrics) { lockOn() },
             Action(getString(R.string.close)) { },
         ), 15_000))
@@ -430,17 +429,17 @@ class Listener : NotificationListenerService() {
         island?.input(getString(R.string.suruh_hint)) { text ->
             if (text.isBlank()) return@input
             val done = suruh.run(text)
-            if (done != null) alert(Alert("suruh", done, "", Glyph.Check, ms = 4000, short = getString(R.string.suruh)))
-            else alert(Alert("suruh", getString(R.string.suruh_unknown), getString(R.string.suruh_try), Glyph.Bell, ms = 6000))
+            if (done != null) alert(Alert("suruh", done, "", Icon.Check, ms = 4000, short = getString(R.string.suruh)))
+            else alert(Alert("suruh", getString(R.string.suruh_unknown), getString(R.string.suruh_try), Icon.Info, ms = 6000))
         }
     }
 
     private fun onceDue(text: String, at: Long) {
-        ring(Alert("once:$at:$text", text, Words.time(at), Glyph.Bell, listOf(Action(getString(R.string.close), primary = true, icon = Icon.Check) { }), 20_000, short = getString(R.string.short_reminder)), secret = true)
+        ring(Alert("once:$at:$text", text, Words.time(at), Icon.Bell, listOf(Action(getString(R.string.close), primary = true, icon = Icon.Check) { }), 20_000, short = getString(R.string.short_reminder)), secret = true)
     }
 
     // Explain the first long fullscreen hide
-    private fun fullHint() = alert(Alert("hint", getString(R.string.hint_full), "", Glyph.Eye, listOf(
+    private fun fullHint() = alert(Alert("hint", getString(R.string.hint_full), "", Icon.Eye, listOf(
         Action(getString(R.string.change), primary = true, icon = Icon.Gear) { section(Section.ISLAND) },
         Action(getString(R.string.close)) { },
     ), 12_000))
@@ -456,14 +455,14 @@ class Listener : NotificationListenerService() {
 
     private fun newNote() {
         island?.input(getString(R.string.note_hint)) { text ->
-            if (text.isNotBlank()) { notes.add(text); alert(Alert("note", getString(R.string.note_saved), text, Glyph.Check, ms = 2500, short = getString(R.string.note_saved))) }
+            if (text.isNotBlank()) { notes.add(text); alert(Alert("note", getString(R.string.note_saved), text, Icon.Note, ms = 2500, short = getString(R.string.note_saved))) }
         }
     }
 
     private fun picked(item: ShelfItem) {
         if (item.isText) {
             shelf.copy(item)
-            alert(Alert("shelf", getString(R.string.copied), item.text!!.take(80), Glyph.Check, ms = 2500, short = getString(R.string.copied)))
+            alert(Alert("shelf", getString(R.string.copied), item.text!!.take(80), Icon.Copy, ms = 2500, short = getString(R.string.copied)))
             return
         }
         // Cloud files answer slowly
@@ -476,7 +475,7 @@ class Listener : NotificationListenerService() {
     private fun lost(item: ShelfItem) {
         shelf.remove(item)
         val title = getString(R.string.shelf_gone)
-        alert(Alert("shelf", title, item.name.orEmpty(), Glyph.Bell, ms = 4000, short = title))
+        alert(Alert("shelf", title, item.name.orEmpty(), Icon.Info, ms = 4000, short = title))
         island?.refresh()
     }
 
@@ -506,7 +505,7 @@ class Listener : NotificationListenerService() {
         val acts = s.url?.let { u -> listOf(Action(getString(R.string.join), primary = true, icon = Icon.Open) {
             island?.open(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(u)))
         }) } ?: emptyList()
-        val card = Alert("class:${s.start}:${s.title}", title, where, Glyph.Book, acts, 10_000, short = getString(R.string.short_class))
+        val card = Alert("class:${s.start}:${s.title}", title, where, Icon.Book, acts, 10_000, short = getString(R.string.short_class))
         if (!Power.screenOn) { ring(card, secret = true); return }
         // Silent while lit, noted when unread
         alert(card)
@@ -514,7 +513,7 @@ class Listener : NotificationListenerService() {
     }
 
     private fun lowBattery(level: Int) {
-        alert(Alert("battery", getString(R.string.low_battery, level), getString(R.string.low_battery_body), Glyph.Bolt, ms = 6000))
+        alert(Alert("battery", getString(R.string.low_battery, level), getString(R.string.low_battery_body), Icon.Battery, ms = 6000))
     }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification) {
@@ -566,14 +565,14 @@ class Listener : NotificationListenerService() {
             )
             else -> emptyList()
         }
-        alert(Alert(if (out) "pc.out" else "pc.in", title, body, Glyph.Check, acts, if (acts.isEmpty()) 4000 else 8000, short = title))
+        alert(Alert(if (out) "pc.out" else "pc.in", title, body, if (out) Icon.Check else Icon.Download, acts, if (acts.isEmpty()) 4000 else 8000, short = title))
     }
 
     private fun missed(m: Move, what: Int) {
         if (island?.reads(shelfScene) == true) return
         val title = getString(what)
         val acts = m.again?.let { listOf(Action(getString(R.string.retry), primary = true, icon = Icon.Retry) { it() }) } ?: emptyList()
-        alert(Alert("pc.bad", title, "${m.name} \u00b7 ${getString(m.why)}", Glyph.Bell, acts, 8000, short = title))
+        alert(Alert("pc.bad", title, "${m.name} \u00b7 ${getString(m.why)}", Icon.Info, acts, 8000, short = title))
     }
 
     // From the island's QR button
@@ -587,7 +586,7 @@ class Listener : NotificationListenerService() {
         val more = if (web) Action(getString(R.string.open), primary = true, icon = Icon.Open) { island?.open(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(raw))) }
         else Action(getString(R.string.save), icon = Icon.Shelf) { shelf.addText(raw) }
         val title = getString(R.string.qr_read)
-        alert(Alert("qr", title, raw.take(200), Glyph.Check, if (web) listOf(more, copy) else listOf(copy, more), 20_000, short = title))
+        alert(Alert("qr", title, raw.take(200), Icon.Scan, if (web) listOf(more, copy) else listOf(copy, more), 20_000, short = title))
     }
 
     // Codes only, never the notification itself
@@ -629,7 +628,7 @@ class Listener : NotificationListenerService() {
             clip.description.extras = android.os.PersistableBundle().apply { putBoolean("android.content.extra.IS_SENSITIVE", true) }
             try { cm.setPrimaryClip(clip) } catch (_: Exception) { }
         }
-        alert(Alert("otp", getString(R.string.otp_code, code), app, Glyph.Check, listOf(copy), 20_000, short = getString(R.string.short_code)))
+        alert(Alert("otp", getString(R.string.otp_code, code), app, Icon.Key, listOf(copy), 20_000, short = getString(R.string.short_code)))
     }
 
     // Messages to the laptop's Pesan
@@ -654,12 +653,12 @@ class Listener : NotificationListenerService() {
     private fun timerEnded(k: Timers.Kind) {
         val (title, body) = Words.timer(this, k)
         val acts = if (k == Timers.Kind.Break) listOf(Action(getString(R.string.t_focus_n, 25), primary = true, icon = Icon.Timer) { timers.focus(25) }) else emptyList()
-        ring(Alert("timer", title, body, Glyph.Check, acts, 8000))
+        ring(Alert("timer", title, body, Icon.Timer, acts, 8000))
     }
 
     private fun prayAlert(i: Int, at: Long, now: Boolean) {
         val (title, body) = Words.prayer(this, i, at, now)
-        val card = Alert("pray", title, body, Glyph.Moon, ms = if (now) 10_000 else 7000)
+        val card = Alert("pray", title, body, Icon.Moon, ms = if (now) 10_000 else 7000)
         if (now) { ring(card); return }
         // The early notice never makes a sound
         alert(card)
@@ -669,10 +668,10 @@ class Listener : NotificationListenerService() {
     private fun nudge(n: Nudge) {
         val later = Action(getString(R.string.later)) { reminders.snooze(15) }
         when (n) {
-            Nudge.Drink -> alert(Alert("nudge", getString(R.string.n_drink), getString(R.string.n_drink_count, reminders.drinkCount(), reminders.drinkGoal()), Glyph.Drop,
+            Nudge.Drink -> alert(Alert("nudge", getString(R.string.n_drink), getString(R.string.n_drink_count, reminders.drinkCount(), reminders.drinkGoal()), Icon.Drop,
                 listOf(Action(getString(R.string.n_drank), primary = true, icon = Icon.Check) { reminders.drank() }, later), 12_000))
-            Nudge.Eyes -> alert(Alert("nudge", getString(R.string.n_eyes), getString(R.string.n_eyes_body), Glyph.Eye, listOf(later), 20_000))
-            Nudge.Stretch -> alert(Alert("nudge", getString(R.string.n_stretch), getString(R.string.n_stretch_body), Glyph.Stretch, listOf(later), 12_000))
+            Nudge.Eyes -> alert(Alert("nudge", getString(R.string.n_eyes), getString(R.string.n_eyes_body), Icon.Eye, listOf(later), 20_000))
+            Nudge.Stretch -> alert(Alert("nudge", getString(R.string.n_stretch), getString(R.string.n_stretch_body), Icon.Stretch, listOf(later), 12_000))
         }
     }
 
@@ -899,7 +898,7 @@ class Listener : NotificationListenerService() {
             val l = instance ?: return false
             val al = l.alerts
             if (al == null || l.island?.shows(al.priority, false) != true) return false
-            l.alert(Alert("shelf", msg, "", Glyph.Check, ms = 2500))
+            l.alert(Alert("shelf", msg, "", Icon.Shelf, ms = 2500))
             return true
         }
 

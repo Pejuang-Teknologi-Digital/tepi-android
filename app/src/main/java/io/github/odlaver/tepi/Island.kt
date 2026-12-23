@@ -358,7 +358,8 @@ class Island(
             dark -> Color.BLACK
             else -> Color.rgb(248, 248, 250)
         }
-        ui.restyle(dark, base, Color.WHITE, prefs.widthDp, prefs.radiusDp)
+        val panel = (DENSE + (100 - DENSE) * (prefs.opacity - 60) / 40f) / 100f
+        ui.restyle(dark, base, Color.WHITE, prefs.widthDp, prefs.radiusDp, Glass.worst(dark, base, material, panel))
         // Readable even over the worst wallpaper
         val behind = Tint.mix(base, if (dark) Color.WHITE else Color.BLACK, 1f - prefs.opacity / 100f)
         ui.accent = when (prefs.accent) {
@@ -370,21 +371,10 @@ class Island(
             "custom" -> Tint.readable(prefs.accentColor, behind)
             else -> ui.ink
         }
-        glass.style(dark, base, material, dense(base))
+        glass.style(dark, base, material, panel)
         backdrop()
         shapeKey[0] = Float.NaN
         invalidate()
-    }
-
-    // Small text stays readable over any app
-    private fun dense(base: Int): Float {
-        val worst = if (ui.dark) Color.WHITE else Color.BLACK
-        val ink = ui.faint or 0xFF000000.toInt()
-        val a = (DENSE until 100).firstOrNull {
-            val behind = Tint.mix(worst, base, it / 100f)
-            Tint.contrast(Tint.mix(behind, ink, Color.alpha(ui.faint) / 255f), behind) >= 4.5f
-        } ?: 100
-        return (a + (100 - a) * (prefs.opacity - 60) / 40f) / 100f
     }
 
     // Plain black stays plain
@@ -1540,7 +1530,7 @@ class Island(
         private const val ROW_DP = 32f
         private const val ROW_WIDE_DP = 480f
         private const val FOOT_DP = 48f
-        private const val DENSE = 86
+        private const val DENSE = 94
         private const val PULL_DP = 140f
         private const val FLING_DP = 600f
         private const val OPEN_AT = 0.35f

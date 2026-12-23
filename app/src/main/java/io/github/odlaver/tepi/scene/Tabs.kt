@@ -20,6 +20,7 @@ import io.github.odlaver.tepi.R
 import io.github.odlaver.tepi.Reminders
 import io.github.odlaver.tepi.Task
 import io.github.odlaver.tepi.Ui
+import io.github.odlaver.tepi.Words
 import java.text.DateFormat
 import java.util.Calendar
 import java.util.Date
@@ -314,7 +315,7 @@ class NotesTab(host: Host, private val notes: Notes, private val add: () -> Unit
         lines = list.take(3).map { n ->
             val first = n.text.lineSequence().first()
             val rest = n.text.removePrefix(first).trim().take(LONG).replace('\n', ' ')
-            Line(first.take(LONG), rest.ifEmpty { if (n.pinned) host.ctx.getString(R.string.note_pinned) else "" })
+            Line(first.take(LONG), rest.ifEmpty { if (n.pinned) host.ctx.getString(R.string.note_pinned) else Words.stamp(host.ctx, n.at) })
         }
     }
 
@@ -381,8 +382,8 @@ class AgentsTab(host: Host, private val pc: Pc) : TabScene(host) {
     override fun drawPanel(c: Canvas, r: RectF, a: Float) {
         load()
         taps.clear()
-        var y = head(c, r, Icon.Laptop, pc.name.ifEmpty { host.ctx.getString(R.string.laptop) },
-            host.ctx.getString(if (pc.online) R.string.online else R.string.offline), a)
+        var y = head(c, r, Icon.Laptop, host.ctx.getString(R.string.tab_agents_short),
+            host.ctx.getString(if (pc.online) R.string.laptop_here else R.string.laptop_away), a)
         if (lines.isEmpty()) { empty(c, r, y, R.string.agents_idle, a); return }
         for (i in 0 until fits(lines.size, top)) { item(c, r, y, lines[i], a); y += rowH }
     }

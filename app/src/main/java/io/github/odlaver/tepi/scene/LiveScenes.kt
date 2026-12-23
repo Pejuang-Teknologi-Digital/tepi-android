@@ -257,9 +257,9 @@ abstract class LiveScene(host: Host, protected val live: Live, private val kind:
     }
 
     // The app's own actions
-    protected fun buttons(c: Canvas, r: RectF, y: Float, it: LiveItem, most: Int, a: Float, lastFilled: Boolean = false) {
+    protected fun buttons(c: Canvas, r: RectF, y: Float, it: LiveItem, most: Int, a: Float, lastFilled: Boolean = false, of: Int = min(most, it.labels.size)) {
         val n = min(most, it.labels.size)
-        for (i in 0 until n) ui.button(c, taps.slot(ui, i, r, y, i, n), it.labels[i], a, lastFilled && i == n - 1)
+        for (i in 0 until n) ui.button(c, taps.slot(ui, i, r, y, i, of), it.labels[i], a, lastFilled && i == n - 1)
     }
 
     override fun drawBubble(c: Canvas, r: RectF, a: Float) {
@@ -290,7 +290,7 @@ abstract class LiveScene(host: Host, protected val live: Live, private val kind:
     }
 
     // Some actions need an unlocked phone
-    private fun fire(act: Notification.Action) {
+    protected fun fire(act: Notification.Action) {
         if (host.locked && Build.VERSION.SDK_INT >= 31 && act.isAuthenticationRequired) host.unlock() else host.send(act.actionIntent)
     }
 }
@@ -390,8 +390,13 @@ class ProgressScene(host: Host, live: Live) : LiveScene(host, live, LiveKind.Pro
 
     override fun panelHeight(w: Float): Float {
         val n = count()
-        return if (n == 0) 0f else n * ui.dp(48f) - ui.s8
+        if (n == 0) return 0f
+        return n * ui.dp(48f) - ui.s8 + (if (more()) ui.s4 else 0f) + if (solo()) ui.s12 + ui.btnH else 0f
     }
+
+    // One process has room for more
+    private fun more() = items().singleOrNull()?.text?.isNotEmpty() == true
+    private fun solo() = items().singleOrNull()?.labels?.isNotEmpty() == true
 
     override fun drawPanel(c: Canvas, r: RectF, a: Float) {
         taps.clear()
@@ -406,17 +411,27 @@ class ProgressScene(host: Host, live: Live) : LiveScene(host, live, LiveKind.Pro
             ui.text(c, it.title, ui.label, tx, y + ui.dp(14f), r.right - tx - ui.dp(48f), a)
             if (it.percent.isNotEmpty()) ui.textEnd(c, it.percent, ui.small, r.right, y + ui.dp(14f), a)
             bar(c, tx, y + ui.dp(22f), r.right, it, a)
-            taps.add(i, r.left, y, r.right, y + ui.dp(40f))
+            taps.add(ROW + i, r.left, y, r.right, y + ui.dp(40f))
             rows.add(it)
             y += ui.dp(48f)
         }
+        val one = rows.singleOrNull() ?: return
+        if (more()) { ui.text(c, one.text, ui.body, r.left + ui.dp(32f) + ui.s12, r.top + ui.dp(42f), r.width() - ui.dp(44f), a); y += ui.s4 }
+        if (solo()) buttons(c, r, y - ui.s8 + ui.s12, one, 3, a)
     }
 
     override fun tap(x: Float, y: Float): Boolean {
-        val it = rows.getOrNull(taps.at(ui, x, y)) ?: return false
+        val id = taps.at(ui, x, y)
+        val row = rows.getOrNull(id - ROW)
+        val act = rows.singleOrNull()?.actions?.getOrNull(id)
+        if (row == null && act == null) return false
         host.haptic()
-        go(it)
+        if (row != null) go(row) else fire(act!!)
         return true
+    }
+
+    private companion object {
+        const val ROW = 10
     }
 
     override fun describe() = item()?.let { "${it.title} ${it.percent}".trim() } ?: ""
@@ -450,16 +465,27 @@ class NavScene(host: Host, live: Live) : LiveScene(host, live, LiveKind.Nav) {
         val top = if (it.text.isEmpty()) ui.baseline(ui.heading, tmp.centerY()) else r.top + ui.dp(20f)
         ui.text(c, it.title, ui.heading, tx, top, r.right - tx, a)
         if (it.text.isNotEmpty()) ui.text(c, it.text, ui.body, tx, r.top + ui.dp(38f), r.right - tx, a)
-        if (!masked(it)) ui.button(c, taps.slot(ui, 0, r, r.top + ui.dp(44f) + ui.s12, 0, 1), host.ctx.getString(R.string.open_maps), a, true)
+        if (masked(it)) return
+        val row = r.top + ui.dp(44f) + ui.s12
+        val n = 1 + min(1, it.labels.size)
+        buttons(c, r, row, it, n - 1, a, of = n)
+        ui.button(c, taps.slot(ui, OPEN, r, row, n - 1, n), it.open, a, true)
     }
 
     override fun tap(x: Float, y: Float): Boolean {
         val it = drawn ?: return false
-        if (taps.at(ui, x, y) == Taps.NONE && !masked(it)) return false
+        val id = taps.at(ui, x, y)
+        val act = it.actions.getOrNull(id)
+        if (id == Taps.NONE && !masked(it)) return false
         host.haptic()
+        if (act != null) { fire(act); return true }
         go(it)
         host.collapse()
         return true
+    }
+
+    private companion object {
+        const val OPEN = 10
     }
 
     override fun describe() = item()?.let { if (it.text.isEmpty()) it.title else "${it.title}. ${it.text}" } ?: ""

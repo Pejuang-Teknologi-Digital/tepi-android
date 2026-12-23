@@ -7,6 +7,7 @@
     <string name="practice">Gesture practice</string>
     <string name="find">Search settings</string>
     <string name="retry">Try again</string>
+    <string name="open_app">Open %1$s</string>
     <string name="tab_now">Now</string>
     <string name="tab_call">Call</string>
     <string name="tab_progress">Progress</string>

@@ -2,7 +2,6 @@ package io.github.odlaver.tepi.scene
 
 import android.graphics.Canvas
 import android.graphics.RectF
-import android.text.format.DateUtils
 import android.text.format.Formatter
 import io.github.odlaver.tepi.Icon
 import io.github.odlaver.tepi.Move
@@ -12,6 +11,7 @@ import io.github.odlaver.tepi.R
 import io.github.odlaver.tepi.Shelf
 import io.github.odlaver.tepi.ShelfItem
 import io.github.odlaver.tepi.Thumbs
+import io.github.odlaver.tepi.Words
 import io.github.odlaver.tepi.icon
 import kotlin.math.abs
 import kotlin.math.min
@@ -72,8 +72,7 @@ class ShelfScene(host: Host, private val shelf: Shelf, private val pc: Pc, priva
             it.way == ShelfItem.OUT -> R.string.shelf_to_laptop
             else -> R.string.shelf_kind_file
         })
-        val flags = if (DateUtils.isToday(it.id)) DateUtils.FORMAT_SHOW_TIME else DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_ABBREV_MONTH or DateUtils.FORMAT_NO_YEAR
-        val at = DateUtils.formatDateTime(host.ctx, it.id, flags)
+        val at = Words.stamp(host.ctx, it.id)
         return if (it.size > 0) "$kind · ${size(it.size)} · $at" else "$kind · $at"
     }
 

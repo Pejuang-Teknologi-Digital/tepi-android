@@ -10,28 +10,31 @@ import io.github.odlaver.tepi.Icon
 import io.github.odlaver.tepi.Pace
 import io.github.odlaver.tepi.R
 import io.github.odlaver.tepi.Task
-import java.text.DateFormat
+import io.github.odlaver.tepi.Words
+import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
+import java.util.Locale
 import kotlin.math.max
 import kotlin.math.min
 
 // "in 25 min", "Tomorrow 08:00", "Mon 13:00"
 fun whenText(host: Host, at: Long, dateOnly: Boolean = false): String {
-    val hm = DateFormat.getTimeInstance(DateFormat.SHORT)
+    val hm = Words.time(at, host.ctx)
     val now = System.currentTimeMillis()
-    val mins = (at - now) / 60_000L
+    // Rounded up, like a countdown
+    val mins = (at - now + 59_999L) / 60_000L
     val c = Calendar.getInstance().apply { timeInMillis = at }
     val today = Calendar.getInstance()
     val days = ((c.apply { set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0) }.timeInMillis -
         today.apply { set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0) }.timeInMillis) / 86_400_000L).toInt()
     return when {
-        mins < 0 && !dateOnly -> host.ctx.getString(R.string.overdue)
+        at < now && !dateOnly -> host.ctx.getString(R.string.overdue)
         days < 0 -> host.ctx.getString(R.string.overdue)
         mins in 0..59 && !dateOnly -> host.ctx.getString(R.string.in_m, mins)
-        days == 0 -> if (dateOnly) host.ctx.getString(R.string.today) else hm.format(Date(at))
-        days == 1 -> host.ctx.getString(R.string.tomorrow) + if (dateOnly) "" else " " + hm.format(Date(at))
-        else -> java.text.SimpleDateFormat(if (dateOnly) "EEE d MMM" else "EEE HH:mm", java.util.Locale.getDefault()).format(Date(at))
+        days == 0 -> if (dateOnly) host.ctx.getString(R.string.today) else hm
+        days == 1 -> host.ctx.getString(R.string.tomorrow) + if (dateOnly) "" else " $hm"
+        else -> SimpleDateFormat(if (dateOnly) "EEE d MMM" else "EEE", Locale.getDefault()).format(Date(at)) + if (dateOnly) "" else " $hm"
     }
 }
 
@@ -60,7 +63,7 @@ class ClassRow(private val host: Host, private val agenda: Agenda) : HomeRow {
 
     override fun personal() = true
     override fun visible() = load() != null
-    override fun height(w: Float) = host.ui.dp(38f)
+    override fun height(w: Float) = host.ui.dp(PAIR)
     override fun draw(c: Canvas, r: RectF, a: Float) {
         val ui = host.ui
         load() ?: return

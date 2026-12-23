@@ -1,7 +1,6 @@
 package io.github.odlaver.tepi.scene
 
 import android.graphics.Canvas
-import android.graphics.Path
 import android.graphics.RectF
 import android.os.SystemClock
 import io.github.odlaver.tepi.Beat
@@ -185,15 +184,13 @@ class Alert(
     val key: String,
     val title: String,
     val body: String,
-    val glyph: Glyph = Glyph.Bell,
+    val icon: Icon = Icon.Bell,
     val actions: List<Action> = emptyList(),
     val ms: Long = 6000,
     val onTap: (() -> Unit)? = null,
     // Lock screen title; null shows everything
     val short: String? = null,
 ) : Card()
-
-enum class Glyph { Bell, Moon, Drop, Eye, Stretch, Bolt, Book, Check }
 
 class AlertScene(host: Host) : Scene(host) {
     override val id = "alert"
@@ -205,7 +202,6 @@ class AlertScene(host: Host) : Scene(host) {
     private val stay = Stay { active?.let { end(it) } }
     private val taps = Taps()
     private val tmp = RectF()
-    private val path = Path()
 
     fun show(al: Alert) {
         queue.removeAll { it.key == al.key }
@@ -270,8 +266,7 @@ class AlertScene(host: Host) : Scene(host) {
         val icon = ui.dp(36f)
         tmp.set(r.left, r.top, r.left + icon, r.top + icon)
         ui.fill(c, tmp, icon / 2, ui.fill, a)
-        ui.solid.color = ui.alpha(ui.ink, a)
-        drawGlyph(c, al.glyph, tmp.centerX(), tmp.centerY(), icon * 0.42f)
+        ui.icon(c, al.icon, tmp.centerX(), tmp.centerY(), ui.dp(18f), ui.ink, a)
         val tx = r.left + icon + ui.s12
         val brief = brief(al)
         if (brief != null || al.body.isEmpty()) {
@@ -284,27 +279,6 @@ class AlertScene(host: Host) : Scene(host) {
         for (i in al.actions.indices) {
             val act = al.actions[i]
             ui.button(c, taps.slot(ui, i, r, r.top + icon + ui.s12, i, al.actions.size), act.label, a, act.primary, act.icon)
-        }
-    }
-
-    private fun drawGlyph(c: Canvas, g: Glyph, cx: Float, cy: Float, s: Float) {
-        when (g) {
-            Glyph.Bolt -> ui.bolt(c, cx, cy, s * 1.3f)
-            Glyph.Check -> { ui.stroke.strokeWidth = s * 0.16f; ui.stroke.color = ui.solid.color; c.drawLine(cx - s * 0.4f, cy, cx - s * 0.1f, cy + s * 0.3f, ui.stroke); c.drawLine(cx - s * 0.1f, cy + s * 0.3f, cx + s * 0.45f, cy - s * 0.35f, ui.stroke) }
-            Glyph.Moon -> {
-                val u = s * 0.06f
-                path.reset()
-                path.moveTo(cx + 1.7f * u, cy - 8.1f * u)
-                path.cubicTo(cx - 5.3f * u, cy - 7.6f * u, cx - 8.3f * u, cy + 0.4f * u, cx - 4.3f * u, cy + 5.4f * u)
-                path.cubicTo(cx - 1.3f * u, cy + 8.9f * u, cx + 4.7f * u, cy + 8.9f * u, cx + 7.2f * u, cy + 3.9f * u)
-                path.cubicTo(cx + 1.2f * u, cy + 5.4f * u, cx - 2.8f * u, cy - 1.6f * u, cx + 1.7f * u, cy - 8.1f * u)
-                c.drawPath(path, ui.solid)
-            }
-            Glyph.Drop -> { path.reset(); path.moveTo(cx, cy - s * 0.55f); path.cubicTo(cx + s * 0.55f, cy, cx + s * 0.45f, cy + s * 0.5f, cx, cy + s * 0.5f); path.cubicTo(cx - s * 0.45f, cy + s * 0.5f, cx - s * 0.55f, cy, cx, cy - s * 0.55f); c.drawPath(path, ui.solid) }
-            Glyph.Eye -> { ui.stroke.strokeWidth = s * 0.12f; ui.stroke.color = ui.solid.color; tmp.set(cx - s * 0.55f, cy - s * 0.3f, cx + s * 0.55f, cy + s * 0.3f); c.drawOval(tmp, ui.stroke); c.drawCircle(cx, cy, s * 0.16f, ui.solid) }
-            Glyph.Stretch -> { c.drawCircle(cx, cy - s * 0.4f, s * 0.13f, ui.solid); ui.stroke.strokeWidth = s * 0.13f; ui.stroke.color = ui.solid.color; c.drawLine(cx, cy - s * 0.2f, cx, cy + s * 0.2f, ui.stroke); c.drawLine(cx - s * 0.45f, cy - s * 0.3f, cx + s * 0.45f, cy - s * 0.3f, ui.stroke); c.drawLine(cx, cy + s * 0.2f, cx - s * 0.3f, cy + s * 0.55f, ui.stroke); c.drawLine(cx, cy + s * 0.2f, cx + s * 0.3f, cy + s * 0.55f, ui.stroke) }
-            Glyph.Book -> { tmp.set(cx - s * 0.45f, cy - s * 0.4f, cx + s * 0.45f, cy + s * 0.4f); c.drawRoundRect(tmp, s * 0.08f, s * 0.08f, ui.solid) }
-            Glyph.Bell -> { tmp.set(cx - s * 0.4f, cy - s * 0.45f, cx + s * 0.4f, cy + s * 0.3f); c.drawRoundRect(tmp, s * 0.35f, s * 0.35f, ui.solid); c.drawCircle(cx, cy + s * 0.45f, s * 0.12f, ui.solid) }
         }
     }
 

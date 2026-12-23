@@ -13,6 +13,8 @@ import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Shader
 import kotlin.math.PI
+import kotlin.math.ceil
+import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
@@ -23,6 +25,7 @@ class Glass(private val ui: Ui, private val prefs: Prefs) {
     private val veil = Paint(Paint.ANTI_ALIAS_FLAG)
     private val cover = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val sheen = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val bounce = Paint(Paint.ANTI_ALIAS_FLAG)
     private val sweep = Paint(Paint.ANTI_ALIAS_FLAG)
     private val pool = Paint(Paint.ANTI_ALIAS_FLAG)
     private val rim = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
@@ -49,10 +52,10 @@ class Glass(private val ui: Ui, private val prefs: Prefs) {
         body.shader = if (thick) LinearGradient(0f, 0f, 0f, 1f, shade(base, if (dark) 0.04f else 0.02f), shade(base, if (dark) 0f else -0.02f), Shader.TileMode.CLAMP) else null
         veil.shader = LinearGradient(0f, 0f, 0f, 1f, intArrayOf(base, clear(base, VEIL)), floatArrayOf(0f, 1f), Shader.TileMode.CLAMP)
         // Top light, faint bounce at the bottom
-        val hi = if (dark) Color.argb(52, 255, 255, 255) else Color.argb(150, 255, 255, 255)
-        val bounce = if (dark) Color.argb(16, 255, 255, 255) else Color.argb(60, 255, 255, 255)
-        sheen.shader = if (liquid) LinearGradient(0f, 0f, 0f, 1f, intArrayOf(hi, Color.TRANSPARENT, Color.TRANSPARENT, bounce),
-            floatArrayOf(0f, 0.42f, 0.78f, 1f), Shader.TileMode.CLAMP) else null
+        val hi = Color.argb(if (dark) SHEEN else 150, 255, 255, 255)
+        val low = Color.argb(if (dark) 16 else 60, 255, 255, 255)
+        sheen.shader = if (liquid) LinearGradient(0f, 0f, 0f, 1f, hi, clear(hi, 0f), Shader.TileMode.CLAMP) else null
+        bounce.shader = if (liquid) LinearGradient(0f, 0f, 0f, 1f, clear(low, 0f), low, Shader.TileMode.CLAMP) else null
         sweep.shader = LinearGradient(0f, 0f, 1f, 0.35f, intArrayOf(Color.TRANSPARENT, Color.argb(if (dark) 44 else 120, 255, 255, 255), Color.TRANSPARENT),
             null, Shader.TileMode.CLAMP)
         rim.strokeWidth = ui.dp(1f)
@@ -109,11 +112,11 @@ class Glass(private val ui: Ui, private val prefs: Prefs) {
             pool.alpha = (255 * a * music).toInt()
             c.drawPath(shape, pool)
         }
-        sheen.shader?.let {
-            m.setScale(1f, h); m.postTranslate(0f, now.top)
-            it.setLocalMatrix(m)
-            sheen.alpha = (255 * a).toInt()
-            c.drawPath(shape, sheen)
+        if (liquid) {
+            val lit = min(h * 0.42f, ui.dp(72f))
+            light(c, shape, now, sheen, now.top, lit, a * (1f - (1f - LIT) * open))
+            val low = min(h * 0.22f, ui.dp(40f))
+            light(c, shape, now, bounce, now.bottom - low, low, a)
         }
         // One pass of light while opening
         if (liquid && open > 0.02f && open < 0.98f) {
@@ -144,6 +147,17 @@ class Glass(private val ui: Ui, private val prefs: Prefs) {
             c.drawPath(inner, lip)
             lip.alpha = edge
         }
+    }
+
+    // Fills only the lit strip
+    private fun light(c: Canvas, shape: Path, now: RectF, p: Paint, y: Float, tall: Float, a: Float) {
+        m.setScale(1f, max(1f, tall)); m.postTranslate(0f, y)
+        p.shader.setLocalMatrix(m)
+        p.alpha = (255 * a).toInt()
+        c.save()
+        c.clipRect(floor(now.left) - 1f, floor(y), ceil(now.right) + 1f, ceil(y + tall))
+        c.drawPath(shape, p)
+        c.restore()
     }
 
     // Floating card only; one bitmap per radius
@@ -185,9 +199,20 @@ class Glass(private val ui: Ui, private val prefs: Prefs) {
     }
 
     companion object {
+        // Top light, dimmer on open panels
+        private const val SHEEN = 52
+        private const val LIT = 0.45f
         private const val VEIL = 0.72f
         private const val POOL = 0.14f
         private const val TINY = 24
+
+        // Where small text has the least contrast
+        fun worst(dark: Boolean, base: Int, material: String, panel: Float): Int {
+            val thick = material == "liquid" || material == "frost"
+            val edge = if (thick) shade(base, if (dark) 0.04f else -0.02f) else base
+            val seen = Tint.mix(if (dark) Color.WHITE else Color.BLACK, edge, panel)
+            return if (dark && material == "liquid") Tint.mix(seen, Color.WHITE, SHEEN * LIT / 255f) else seen
+        }
 
         private fun clear(c: Int, a: Float) = Color.argb((255 * a).toInt(), Color.red(c), Color.green(c), Color.blue(c))
 

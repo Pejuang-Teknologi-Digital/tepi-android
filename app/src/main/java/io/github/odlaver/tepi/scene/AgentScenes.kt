@@ -133,7 +133,7 @@ class AgentRow(private val host: Host, private val pc: Pc) : HomeRow {
 
     // Only a paired laptop reports sessions
     override fun visible() = pc.runs.isNotEmpty()
-    override fun height(w: Float) = host.ui.dp(38f)
+    override fun height(w: Float) = host.ui.dp(PAIR)
     override fun draw(c: Canvas, r: RectF, a: Float) {
         val ui = host.ui
         val runs = pc.runs

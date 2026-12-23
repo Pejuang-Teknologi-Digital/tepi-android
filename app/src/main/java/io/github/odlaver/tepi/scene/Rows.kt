@@ -15,6 +15,9 @@ import io.github.odlaver.tepi.Ui
 import java.text.DateFormat
 import java.util.Date
 
+// Even space above and below
+internal const val PAIR = 34f
+
 // Two-line row: label above, value below
 private fun pair(ui: Ui, c: Canvas, r: RectF, label: String, value: String, a: Float, end: String? = null) {
     val w = r.width() - (if (end != null) ui.dp(90f) else 0f)
@@ -32,7 +35,7 @@ class PrayerRow(private val host: Host, private val rem: Reminders) : HomeRow {
     private var left = ""
 
     override fun visible() = rem.prayOn
-    override fun height(w: Float) = host.ui.dp(38f)
+    override fun height(w: Float) = host.ui.dp(PAIR)
     override fun draw(c: Canvas, r: RectF, a: Float) {
         val at = rem.city() ?: return
         val now = System.currentTimeMillis() / 60_000L
@@ -41,7 +44,7 @@ class PrayerRow(private val host: Host, private val rem: Reminders) : HomeRow {
             minute = now
             city = at.name
             val (i, t) = Prayer.next(at)
-            val mins = ((t - System.currentTimeMillis()) / 60_000L).coerceAtLeast(0)
+            val mins = ((t - System.currentTimeMillis() + 59_999L) / 60_000L).coerceAtLeast(1)
             label = host.ctx.getString(R.string.next_prayer, city)
             value = "${Prayer.names[i]} ${fmt.format(Date(t))}"
             left = if (mins >= 60) host.ctx.getString(R.string.in_hm, mins / 60, mins % 60) else host.ctx.getString(R.string.in_m, mins)
@@ -52,7 +55,7 @@ class PrayerRow(private val host: Host, private val rem: Reminders) : HomeRow {
 
 class TimerRow(private val host: Host, private val timers: Timers, private val scene: TimerScene) : HomeRow {
     override fun visible() = timers.active
-    override fun height(w: Float) = host.ui.dp(38f)
+    override fun height(w: Float) = host.ui.dp(PAIR)
     override fun pace() = if (timers.active && !timers.paused) Pace.Second else Pace.Still
     override fun due() = scene.due(true)
     override fun draw(c: Canvas, r: RectF, a: Float) = pair(host.ui, c, r, scene.label(), host.ui.clock(timers.shownMs()), a)
@@ -66,7 +69,7 @@ class NoteRow(private val host: Host, private val notes: Notes, private val open
     override val spare get() = 2
     override fun personal() = true
     override fun visible() = notes.all().isNotEmpty()
-    override fun height(w: Float) = host.ui.dp(38f)
+    override fun height(w: Float) = host.ui.dp(PAIR)
     override fun draw(c: Canvas, r: RectF, a: Float) {
         val n = notes.all().firstOrNull() ?: return
         if (n !== from) { from = n; flat = n.text.replace('\n', ' ') }

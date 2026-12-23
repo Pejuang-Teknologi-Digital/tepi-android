@@ -7,6 +7,7 @@
     <string name="practice">Latihan gestur</string>
     <string name="find">Cari setelan</string>
     <string name="retry">Coba lagi</string>
+    <string name="open_app">Buka %1$s</string>
     <string name="tab_now">Sekarang</string>
     <string name="tab_call">Telepon</string>
     <string name="tab_progress">Proses</string>
