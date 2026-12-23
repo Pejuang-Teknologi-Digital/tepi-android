@@ -355,7 +355,7 @@ abstract class Page : Activity() {
         return box
     }
 
-    protected fun slider(g: LinearLayout, title: String, min: Int, max: Int, value: Int, fmt: (Int) -> String, key: String = title, detail: String? = null, changed: (Int) -> Unit): Bar {
+    protected fun slider(g: LinearLayout, title: String, min: Int, max: Int, value: Int, fmt: (Int) -> String, key: String = title, detail: String? = null, settled: () -> Unit = {}, changed: (Int) -> Unit): Bar {
         line(g)
         val shown = text(fmt(value), 14f, sub).apply { fontFeatureSettings = "tnum"; importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }
         val name = text(title, 16f, ink).apply { importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }
@@ -378,9 +378,10 @@ abstract class Page : Activity() {
         }
         tell(value)
         bar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(s: SeekBar, p: Int, fromUser: Boolean) { tell(p); if (fromUser) changed(p) }
-            override fun onStartTrackingTouch(s: SeekBar) = Unit
-            override fun onStopTrackingTouch(s: SeekBar) = Unit
+            private var held = false
+            override fun onProgressChanged(s: SeekBar, p: Int, fromUser: Boolean) { tell(p); if (fromUser) { changed(p); if (!held) settled() } }
+            override fun onStartTrackingTouch(s: SeekBar) { held = true }
+            override fun onStopTrackingTouch(s: SeekBar) { held = false; settled() }
         })
         g.addView(LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -615,12 +616,12 @@ abstract class Page : Activity() {
         val row = key?.let { col.findViewWithTag<View>(it) } ?: return
         // The touched row stays below it
         row.post {
-            val low = (host.island?.panelEnd ?: 0f) + dpi(12f)
             val at = IntArray(2)
             lane.getLocationOnScreen(at)
-            if (low + row.height > at[1] + lane.height) return@post
+            // Too tall: its end stays visible
+            val to = minOf((host.island?.panelEnd ?: 0f) + dpi(12f), (at[1] + lane.height - row.height).toFloat())
             row.getLocationOnScreen(at)
-            val by = (at[1] - low).toInt()
+            val by = (at[1] - to).toInt()
             if (by < 0) if (still) lane.scrollBy(0, by) else lane.smoothScrollBy(0, by)
         }
     }

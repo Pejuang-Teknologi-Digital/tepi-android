@@ -180,6 +180,8 @@ class Section : Page() {
                     addView(small(getString(detail)).apply { setPadding(dpi(4f), 0, dpi(4f), 0) })
                 }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { if (i > 0) marginStart = dpi(16f) })
             }
+            // A lone picture keeps its size
+            if (!tight && pair.size < 2) line.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f).apply { marginStart = dpi(16f) })
             box.addView(line, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dpi(20f) })
         }
         col.addView(box)

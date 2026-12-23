@@ -230,7 +230,7 @@ class Pane : Page() {
             reveal(edge, it == "solid")
             repaint("look.material")
         }
-        clear = slider(g, getString(R.string.opacity), 60, 100, prefs.opacity, { "$it%" }, "look.opacity", getString(R.string.opacity_note)) { prefs.opacity = it; shown(all = false) }
+        clear = slider(g, getString(R.string.opacity), 60, 100, prefs.opacity, { "$it%" }, "look.opacity", getString(R.string.opacity_note), { looked("look.opacity") }) { prefs.opacity = it; shown(all = false) }
         edge = under(g, prefs.material == "solid")
         toggle(edge, getString(R.string.outline), getString(R.string.outline_sub), prefs.outline, key = "look.material.outline") { prefs.outline = it; shown("look.material.outline") }
         val names = ACCENTS.map { it.first }
@@ -249,11 +249,11 @@ class Pane : Page() {
         val screen = resources.configuration.smallestScreenWidthDp
         val range = if (big()) Prefs.BIG_MIN..minOf(Prefs.BIG_MAX, screen - 32) else 300..minOf(420, screen - 32)
         // No room to change when narrow
-        if (range.last > range.first) slider(p, getString(R.string.panel_width), range.first, range.last, (if (big()) prefs.widthBigDp else prefs.widthDp).coerceIn(range), { getString(R.string.of_screen, it * 100 / screen) }, "look.width") {
+        if (range.last > range.first) slider(p, getString(R.string.panel_width), range.first, range.last, (if (big()) prefs.widthBigDp else prefs.widthDp).coerceIn(range), { getString(R.string.of_screen, it * 100 / screen) }, "look.width", settled = { looked("look.width") }) {
             if (big()) prefs.widthBigDp = it else prefs.widthDp = it
             shown(all = false)
         }
-        slider(p, getString(R.string.panel_radius), 12, 36, prefs.radiusDp, { "${(it - 12) * 100 / 24}%" }, "look.radius") { prefs.radiusDp = it; shown(all = false) }
+        slider(p, getString(R.string.panel_radius), 12, 36, prefs.radiusDp, { "${(it - 12) * 100 / 24}%" }, "look.radius", settled = { looked("look.radius") }) { prefs.radiusDp = it; shown(all = false) }
         choice(p, getString(R.string.close_after), listOf(5, 9, 15, 30).map { it to getString(R.string.t_sec_n, it) }, prefs.closeSec, key = "look.close") { prefs.closeSec = it }
 
         label(getString(R.string.motion))

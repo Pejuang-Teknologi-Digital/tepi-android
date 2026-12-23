@@ -21,7 +21,7 @@
     <string name="bank_off">Aksesibilitas mati</string>
     <string name="bank_off_sub">Dimatikan Tepi supaya aplikasi bank bisa dibuka. Selama mati, sentuhan di area status bar tidak sampai ke island</string>
     <string name="guide">Gestur island</string>
-    <string name="guide_sub">Ketuk, geser, dan tahan di kamera depan</string>
+    <string name="guide_sub">Ketuk, tahan, dan geser island</string>
     <string name="status_idle">Berjalan, baru terlihat saat ada kegiatan</string>
 
     <!-- Current state of each page -->

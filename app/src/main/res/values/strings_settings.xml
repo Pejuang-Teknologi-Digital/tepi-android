@@ -21,7 +21,7 @@
     <string name="bank_off">Accessibility is off</string>
     <string name="bank_off_sub">Tepi turned it off so a banking app could open. Until it is back on, taps over the status bar do not reach the island</string>
     <string name="guide">Island gestures</string>
-    <string name="guide_sub">Tap, swipe, and hold at the front camera</string>
+    <string name="guide_sub">Tap, hold, and swipe the island</string>
     <string name="status_idle">Running, out of sight until something happens</string>
 
     <!-- Current state of each page -->

@@ -25,7 +25,7 @@
     <string name="pick_sat">Saturation</string>
     <string name="pick_light">Brightness</string>
     <string name="pick_done">Use</string>
-    <string name="opacity_note">Changes the pill and the lyric line. The open panel stays solid enough to read</string>
+    <string name="opacity_note">Shows most on the lyric line. The open panel stays solid enough to read</string>
     <string name="accent">Accent colour</string>
     <string name="accent_mono">Monochrome</string>
     <string name="accent_cover">From the song cover</string>

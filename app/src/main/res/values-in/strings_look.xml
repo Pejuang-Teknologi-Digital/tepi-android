@@ -18,7 +18,7 @@
     <string name="material_liquid">Kaca cair</string>
     <string name="material_frost">Kaca buram</string>
     <string name="opacity">Kepekatan</string>
-    <string name="opacity_note">Mengubah pil dan baris lirik. Panel yang terbuka tetap cukup pekat supaya teksnya terbaca</string>
+    <string name="opacity_note">Paling terlihat di baris lirik. Panel yang terbuka tetap cukup pekat supaya teksnya terbaca</string>
     <string name="island_color">Warna island</string>
     <string name="island_color_auto">Ikuti tema</string>
     <string name="custom_color">Pilih sendiri</string>
