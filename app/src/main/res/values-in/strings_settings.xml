@@ -148,7 +148,7 @@
     <string name="focus_break_sub">Dimulai begitu sesi fokus selesai</string>
 
     <!-- Laptop -->
-    <string name="pc_intro">Jawab agen coding, salin kode, dan kirim berkas dua arah. Butuh Tepi untuk Windows di Wi-Fi yang sama</string>
+    <string name="pc_intro">Jawab agen coding, salin kode, dan kirim file dua arah. Butuh Tepi untuk Windows di Wi-Fi yang sama</string>
     <string name="pc_steps">Cara menyambungkan</string>
     <string name="pc_step1">Buat kode di laptop</string>
     <string name="pc_step1_sub">Pengaturan\u00A0› HP dan akun\u00A0› HP, lalu Buat kode</string>
@@ -196,7 +196,7 @@
     <string name="language_name">Indonesia</string>
     <string name="language_phone">Mengikuti bahasa HP</string>
     <string name="updates">Pembaruan</string>
-    <string name="export_bad">Berkas gagal ditulis</string>
+    <string name="export_bad">File gagal ditulis</string>
 
     <!-- Guide -->
     <string name="practice_sub">Ketuk, geser, dan tahan di island sungguhan</string>

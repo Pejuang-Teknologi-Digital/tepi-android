@@ -73,12 +73,12 @@
     <string name="language_sub">Inggris atau Indonesia, khusus Tepi</string>
     <string name="backup">Cadangan pengaturan</string>
     <string name="export_prefs">Ekspor pengaturan</string>
-    <string name="export_prefs_sub">Disimpan sebagai berkas. Akun, token, dan sambungan laptop tidak ikut</string>
+    <string name="export_prefs_sub">Disimpan sebagai file. Akun, token, dan sambungan laptop tidak ikut</string>
     <string name="import_prefs">Impor pengaturan</string>
-    <string name="import_prefs_sub">Hanya pengaturan Tepi yang dibaca dari berkas</string>
+    <string name="import_prefs_sub">Hanya pengaturan Tepi yang dibaca dari file</string>
     <string name="export_done">Pengaturan diekspor</string>
     <string name="import_done">Pengaturan diimpor</string>
-    <string name="import_bad">Berkas itu bukan pengaturan Tepi</string>
+    <string name="import_bad">File itu bukan pengaturan Tepi</string>
 
     <string name="whats_new">Apa yang baru</string>
     <string name="whats_new_sub">Ringkasan Tepi %1$s</string>
@@ -107,25 +107,18 @@
     <string name="update_notify_sub">Cek GitHub sekali sehari, tampil di island dan panel notifikasi</string>
     <string name="update_check">Cek pembaruan</string>
     <string-array name="whats_new">
-        <item>Pengaturan dikelompokkan menurut isinya. Tiap baris menyebut keadaannya sekarang, dan semua pengaturan bisa dicari</item>
-        <item>Island tampil di HP, tablet, dan layar lipat, tegak maupun mendatar. Ia sembunyi hanya selama sakelar sembunyinya menyala</item>
-        <item>Lirik di layar kunci: baris yang sedang dinyanyikan tampil besar. Nyalakan dari Musik dan lirik</item>
-        <item>Periksa Tepi menyebutkan kenapa island tampil atau sembunyi, dan izin mana yang kurang</item>
-        <item>Panel mengikuti jari saat ditarik, dan bisa dibatalkan di tengah jalan</item>
-        <item>Beranda memakai dua kolom di tablet dan layar mendatar</item>
-        <item>Timer dan pengingat tetap memberi tahu walau Android menghentikan Tepi</item>
-        <item>Layar kunci tidak menampilkan perintah agen, nama berkas, atau isi pengingat</item>
-        <item>Lebih hemat baterai: timer digambar sekali per detik, dan batang musik diam setelah 6 detik</item>
-        <item>Selama video dan game layar penuh, island hilang sepenuhnya dan sentuhanmu sampai ke aplikasi. Pesan menunggu dan muncul bersama sesudahnya</item>
-        <item>Timer dan pengingat sholat berbunyi tepat waktu walau HP sedang tidur</item>
-        <item>Kode verifikasi muncul di island dengan tombol Salin</item>
-        <item>Island merespons sentuhan, dan tab bergeser mengikuti jari</item>
-        <item>Warna island dan aksen bisa dipilih sendiri, kaca cair punya kilau di tepinya, dan island terbuka sebagai pratinjau saat kamu mengubah tampilan</item>
-        <item>Pilih bentuk Tepi saat diam: pil di sekitar kamera, cincin baterai, atau sembunyi</item>
-        <item>Kaca cair dan kaca buram, kepekatan, tema, dan warna aksen, termasuk dari sampul lagu</item>
-        <item>Penyelaras kamera supaya island pas dengan kamera HP</item>
-        <item>Panel mengambang, lebar panel, sudut, dan lama panel terbuka</item>
-        <item>Gaya gerak: pegas, halus, atau minim</item>
-        <item>Tur untuk pemasangan baru, cadangan pengaturan, dan kirim saran langsung dari Tepi</item>
+        <item>Island tampil di HP, tablet, dan layar lipat, tegak maupun mendatar</item>
+        <item>Lirik di layar kunci tampil besar di ruang yang kosong, dan pindah ke island kalau notifikasi memenuhi layar</item>
+        <item>Sembilan tab dengan baris ikon. Urutannya bisa diatur</item>
+        <item>Rak menampilkan kiriman ke dan dari laptop, dengan progres, tombol batal, dan ulangi</item>
+        <item>Tab Kontrol berisi volume, senter, dering, tangkapan layar, pindai QR, dan kunci layar</item>
+        <item>Baris lirik berganti di tempat, jadi island tidak lagi bergoyang</item>
+        <item>Panel mengikuti jari saat ditarik. Kaca digambar lebih ringan di Android 13 ke atas</item>
+        <item>Kartu unduhan dan navigasi memakai tombol dari aplikasinya</item>
+        <item>Pengaturan dikelompokkan dan bisa dicari. Tiap baris menyebut keadaannya sekarang</item>
+        <item>Tur enam halaman, dan latihan gestur di island sungguhan</item>
+        <item>Periksa Tepi menyebut kenapa island sembunyi dan izin mana yang kurang</item>
+        <item>Tepi menyambung lagi sendiri kalau sistem menghentikannya. Timer dan pengingat tetap memberi tahu</item>
+        <item>Layar kunci tidak menampilkan perintah agen, nama file, atau isi pengingat</item>
     </string-array>
 </resources>

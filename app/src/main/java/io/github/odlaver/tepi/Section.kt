@@ -237,7 +237,8 @@ class Section : Page() {
     private fun drawn() {
         val wide = resources.displayMetrics.widthPixels > resources.displayMetrics.heightPixels
         val view = LockPreview(this, prefs, Listener.instance?.verse?.art)
-        col.addView(view, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = dpi(24f); bottomMargin = dpi(8f) })
+        col.addView(view, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = dpi(24f) })
+        note(getString(R.string.lock_crowd))
         val g = group()
         slider(g, getString(if (wide) R.string.lock_y_wide else R.string.lock_y), 0, 100, prefs.lockY(wide), {
             when (it) { 0 -> getString(R.string.lock_y_top); 100 -> getString(R.string.lock_y_low); else -> "$it%" }

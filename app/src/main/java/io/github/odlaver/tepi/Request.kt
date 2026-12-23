@@ -35,7 +35,7 @@ class Request : Page() {
         val it = ask()
         open = it != null
         if (it == null) {
-            header(getString(R.string.section_connect))
+            header(getString(R.string.laptop))
             note(getString(R.string.request_gone))
             return
         }

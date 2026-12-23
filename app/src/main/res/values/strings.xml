@@ -163,7 +163,6 @@
     <string name="cd_cam">Camera in use</string>
     <string name="cd_mic">Microphone in use</string>
     <string name="call_incoming">Incoming call</string>
-    <string name="open_maps">Open Maps</string>
     <string name="low_battery">Battery %1$d%%</string>
     <string name="low_battery_body">Plug in soon</string>
     <string name="k_unreachable">Kulia is unreachable</string>
@@ -172,7 +171,6 @@
     <string name="k_signed_out">Not signed in to Kulia</string>
     <string name="k_expired">Kulia session ended. Sign in again.</string>
     <string name="k_trouble">Kulia is having trouble</string>
-    <string name="section_connect">Connections</string>
     <string name="coffee">Buy Tepi a coffee</string>
     <string name="coffee_sub">QRIS on the Tepi page</string>
     <string name="made_by">Made by %1$s</string>
@@ -290,7 +288,6 @@
     <string name="tab_prayer">Prayer</string>
     <string name="prayer_off">Prayer times are off. Pick a city to see today\'s times here.</string>
     <string name="see_all">See all</string>
-    <string name="online">online</string>
     <string name="agents_idle">No agent sessions on the laptop</string>
     <string name="st_working">working</string>
     <string name="st_waiting">waiting</string>

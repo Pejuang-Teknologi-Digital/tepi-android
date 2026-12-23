@@ -13,6 +13,7 @@
     <string name="lock_mode_auto">Automatic</string>
     <string name="lock_mode_sub">Right on the lock screen while Accessibility is on, as a notification otherwise</string>
     <string name="lock_preview">Sample of where the lyrics sit on the lock screen</string>
+    <string name="lock_crowd">When notifications fill the screen, the lyrics move into the island</string>
     <string name="lock_y">Position in portrait</string>
     <string name="lock_y_wide">Position in landscape</string>
     <string name="lock_y_top">Highest</string>
@@ -44,6 +45,4 @@
     <string name="bars_still">Never</string>
     <string name="bars_sub">How long they move. Always uses more battery</string>
     <string name="reads_lock">Reads the wallpaper colours so the text stays readable on top. It never reads the wallpaper picture. Lyrics and covers are not sent anywhere</string>
-    <string name="tour_lyrics_title">Lyrics on the lock screen</string>
-    <string name="tour_lyrics_body">The line being sung can show in large text on the lock screen. Turn it on under Activities, Lyrics on the lock screen.</string>
 </resources>

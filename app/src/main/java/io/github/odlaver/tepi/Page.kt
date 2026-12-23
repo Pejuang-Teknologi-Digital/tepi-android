@@ -94,6 +94,8 @@ abstract class Page : Activity() {
         if (wide) aside()?.let { root.addView(it, LinearLayout.LayoutParams(0, MATCH_PARENT, 1f).apply { setMargins(dpi(20f), dpi(12f), 0, dpi(20f)) }) }
         root.addView(lane, LinearLayout.LayoutParams(0, MATCH_PARENT, 1f))
         setContentView(root)
+        // Android 8.0 ignores the theme's flag
+        if (Build.VERSION.SDK_INT < 27 && light) window.decorView.apply { systemUiVisibility = systemUiVisibility or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR }
         build()
         if (savedInstanceState == null) intent.getStringExtra(AT)?.let { lane.post { seek(it) } }
     }

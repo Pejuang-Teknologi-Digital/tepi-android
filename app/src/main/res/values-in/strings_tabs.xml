@@ -5,7 +5,7 @@
     <string name="perm_notify">Notifikasi</string>
     <string name="perm_notify_sub">Timer, waktu sholat, dan pengingat tetap muncul walau Android menghentikan Tepi</string>
     <string name="practice">Latihan gestur</string>
-    <string name="find">Cari setelan</string>
+    <string name="find">Cari pengaturan</string>
     <string name="retry">Coba lagi</string>
     <string name="open_app">Buka %1$s</string>
     <string name="tab_now">Sekarang</string>

@@ -13,6 +13,7 @@
     <string name="lock_mode_auto">Otomatis</string>
     <string name="lock_mode_sub">Langsung di layar kunci kalau Aksesibilitas menyala, lewat notifikasi kalau tidak</string>
     <string name="lock_preview">Contoh letak lirik di layar kunci</string>
+    <string name="lock_crowd">Kalau notifikasi memenuhi layar, lirik pindah ke island</string>
     <string name="lock_y">Letak saat layar tegak</string>
     <string name="lock_y_wide">Letak saat layar mendatar</string>
     <string name="lock_y_top">Paling atas</string>
@@ -44,6 +45,4 @@
     <string name="bars_still">Tidak</string>
     <string name="bars_sub">Lama bergeraknya. Pilihan Selalu memakai lebih banyak baterai</string>
     <string name="reads_lock">Membaca warna wallpaper supaya teks tetap terbaca di atasnya. Gambar wallpapernya sendiri tidak dibaca. Lirik dan sampul tidak dikirim ke mana pun</string>
-    <string name="tour_lyrics_title">Lirik di layar kunci</string>
-    <string name="tour_lyrics_body">Baris yang sedang dinyanyikan bisa tampil besar di layar kunci. Nyalakan dari Aktivitas, Lirik di layar kunci.</string>
 </resources>

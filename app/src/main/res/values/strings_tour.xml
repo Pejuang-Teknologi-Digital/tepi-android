@@ -18,15 +18,11 @@
     <string name="tour_sample_singer">Artist name</string>
 
     <string name="tour_shape_title">Shape at rest</string>
-    <string name="tour_shape_pill">Pill</string>
     <string name="tour_shape_pill_sub">The pill stays around the camera even when nothing is happening.</string>
-    <string name="tour_shape_ring">Ring</string>
     <string name="tour_shape_ring_sub">A ring around the camera shows how much battery is left.</string>
     <string name="tour_shape_ring_none">The ring needs a camera on the top edge. Without one, Tepi uses the pill.</string>
-    <string name="tour_shape_hide">Hidden</string>
     <string name="tour_shape_hide_sub">The island shows only when there is activity. Otherwise just the camera.</string>
-    <string name="tour_eyes">Blinking eyes</string>
-    <string name="tour_eyes_sub">On both sides of the camera</string>
+    <string name="tour_eyes_sub">They blink on both sides of the camera</string>
 
     <string name="tour_grant_title">Android permissions</string>
     <string name="tour_grant_body">Each button opens an Android page. A permission is ticked once you are back here.</string>
@@ -49,7 +45,7 @@
     <string name="tour_lyrics_sub">One line under the island</string>
     <string name="tour_message">Messages</string>
     <string name="tour_message_sub">Shown with a Reply button</string>
-    <string name="tour_code">OTP codes</string>
+    <string name="tour_code">Verification codes</string>
     <string name="tour_code_sub">Shown with a Copy button</string>
     <string name="tour_prayer">Prayer times</string>
     <string name="tour_prayer_sub">Shown when the time comes</string>

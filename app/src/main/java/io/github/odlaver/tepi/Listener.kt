@@ -388,7 +388,7 @@ class Listener : NotificationListenerService() {
             share = { isl.open(shelf.shareIntent(it)) },
             push = { Sender.item(this, shelf, it) },
             send = { go(android.content.Intent(this, PickSendActivity::class.java)) },
-            link = { section(Section.CONNECT) },
+            link = { section(Section.LAPTOP) },
             all = { open(Items::class.java, Items.SHELF) },
         ))
         shelfScene = sh
@@ -580,7 +580,7 @@ class Listener : NotificationListenerService() {
     // From the island's QR button
     fun scanned(raw: String) {
         // Filled in, never linked on its own
-        if (pc.parseLink(raw) != null) { go(android.content.Intent(this, Section::class.java).putExtra(Section.MODE, Section.CONNECT).putExtra(Section.LINK, raw)); return }
+        if (pc.parseLink(raw) != null) { go(android.content.Intent(this, Section::class.java).putExtra(Section.MODE, Section.LAPTOP).putExtra(Section.LINK, raw)); return }
         val web = raw.startsWith("http://", true) || raw.startsWith("https://", true)
         val copy = Action(getString(R.string.copy), primary = !web, icon = Icon.Copy) {
             try { getSystemService(android.content.ClipboardManager::class.java).setPrimaryClip(android.content.ClipData.newPlainText("Tepi", raw)) } catch (_: Exception) { }

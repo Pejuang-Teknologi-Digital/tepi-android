@@ -298,7 +298,7 @@ class Tour : Activity() {
         val text = head(R.string.tour_shape_title).apply { minLines = 2 }
         val cells = SHAPES.map { (key, label) -> key to kit.pick(key, getString(label)) }
         val eyes = kit.group()
-        switch(eyes, Icon.Eye, R.string.tour_eyes, R.string.tour_eyes_sub, prefs.idleEyes) { prefs.idleEyes = it; Listener.instance?.prefsChanged(); art.visit(mine()) }
+        switch(eyes, Icon.Eye, R.string.idle_eyes, R.string.tour_eyes_sub, prefs.idleEyes) { prefs.idleEyes = it; Listener.instance?.prefsChanged(); art.visit(mine()) }
         val show = {
             val now = prefs.idleShape
             for ((key, v) in cells) kit.picked(v, key == now)
@@ -557,7 +557,7 @@ class Tour : Activity() {
         const val FILL = 3
         const val MOVES = 4
         const val END = 5
-        val SHAPES = listOf("pill" to R.string.tour_shape_pill, "ring" to R.string.tour_shape_ring, "hide" to R.string.tour_shape_hide)
+        val SHAPES = listOf("pill" to R.string.idle_pill, "ring" to R.string.idle_ring, "hide" to R.string.idle_hide)
     }
 }
 
@@ -567,7 +567,8 @@ class TourKit(private val a: Activity, val ink: Int, val paper: Int) {
     private val conf = a.resources.configuration
     val sub = fade(ink, 0.64f)
     private val edge = fade(ink, 0.5f)
-    private val fill = fade(ink, if (Color.luminance(paper) > 0.5f) 0.055f else 0.1f)
+    private val light = Color.luminance(paper) > 0.5f
+    private val fill = fade(ink, if (light) 0.055f else 0.1f)
 
     // Picture beside the words
     val wide = conf.screenWidthDp >= 600 || conf.screenWidthDp > conf.screenHeightDp && conf.screenWidthDp >= 480
@@ -601,7 +602,8 @@ class TourKit(private val a: Activity, val ink: Int, val paper: Int) {
         w.statusBarColor = Color.TRANSPARENT
         w.navigationBarColor = Color.TRANSPARENT
         if (Build.VERSION.SDK_INT >= 30) w.setDecorFitsSystemWindows(false)
-        else w.decorView.systemUiVisibility = w.decorView.systemUiVisibility or View.SYSTEM_UI_FLAG_LAYOUT_STABLE or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+        else w.decorView.systemUiVisibility = w.decorView.systemUiVisibility or View.SYSTEM_UI_FLAG_LAYOUT_STABLE or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
+            if (light) View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR else 0
     }
 
     // Clear of bars; wide screens get margins

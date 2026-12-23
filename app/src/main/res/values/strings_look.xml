@@ -107,25 +107,18 @@
     <string name="update_notify_sub">Checks GitHub once a day, shows it in the island and the notification shade</string>
     <string name="update_check">Check for updates</string>
     <string-array name="whats_new">
-        <item>Settings are grouped by subject. Each row says what it is set to, and every setting can be searched</item>
-        <item>The island shows on phones, tablets, and foldables, in portrait and landscape. It hides only while a hide switch is on</item>
-        <item>Lyrics on the lock screen: the line being sung, in large text. Turn it on under Music and lyrics</item>
-        <item>Check Tepi says why the island shows or hides, and which permission is missing</item>
-        <item>The panel follows your finger as you pull, and you can cancel halfway</item>
-        <item>Home uses two columns on tablets and in landscape</item>
-        <item>Timers and reminders still notify you after Android stops Tepi</item>
+        <item>The island shows on phones, tablets, and foldables, in portrait and landscape</item>
+        <item>Lyrics on the lock screen fill the free space in large text, and move into the island when notifications fill the screen</item>
+        <item>Nine tabs with a row of icons. You set their order</item>
+        <item>The Shelf shows files on their way to and from the laptop, with progress, cancel, and retry</item>
+        <item>Controls tab with volume, torch, ringer, screenshot, QR scanner, and screen lock</item>
+        <item>Lyric lines change in place, so the island no longer wobbles</item>
+        <item>The panel follows your finger as you pull. Glass is lighter to draw on Android 13 and up</item>
+        <item>Download and navigation cards use the buttons of their app</item>
+        <item>Settings are grouped and can be searched. Each row says what it is set to</item>
+        <item>A six page tour, and gesture practice on the real island</item>
+        <item>Check Tepi says why the island is hidden and which permission is missing</item>
+        <item>Tepi reconnects by itself after the system stops it. Timers and reminders still notify you</item>
         <item>The lock screen shows no agent commands, file names, or reminder text</item>
-        <item>Uses less battery: a timer is drawn once a second, and music bars rest after 6 seconds</item>
-        <item>During fullscreen videos and games the island disappears completely and your touches reach the app. Messages wait and show together afterwards</item>
-        <item>Timers and prayer reminders ring on time even while the phone sleeps</item>
-        <item>Verification codes appear in the island with a Copy button</item>
-        <item>The island responds to your touch, and tabs slide with your finger</item>
-        <item>Choose your own island and accent colours, liquid glass gets a light along its edge, and the island opens as a preview while you change the look</item>
-        <item>Choose how Tepi looks when idle: a pill around the camera, a battery ring, or hidden</item>
-        <item>Liquid and frosted glass, opacity, theme, and accent colours, including one from the song cover</item>
-        <item>Camera alignment to line the island up with your camera</item>
-        <item>Floating panel, panel width, corner radius, and how long it stays open</item>
-        <item>Motion style: springy, smooth, or minimal</item>
-        <item>A tour for new installs, settings backup, and feedback straight from Tepi</item>
     </string-array>
 </resources>

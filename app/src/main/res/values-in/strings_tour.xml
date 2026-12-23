@@ -18,15 +18,11 @@
     <string name="tour_sample_singer">Nama penyanyi</string>
 
     <string name="tour_shape_title">Bentuk saat diam</string>
-    <string name="tour_shape_pill">Pil</string>
     <string name="tour_shape_pill_sub">Pil tetap terlihat di sekitar kamera walau tidak ada aktivitas.</string>
-    <string name="tour_shape_ring">Cincin</string>
     <string name="tour_shape_ring_sub">Cincin di sekeliling kamera menunjukkan sisa baterai.</string>
     <string name="tour_shape_ring_none">Cincin butuh kamera di tepi atas. Tanpa itu, Tepi memakai pil.</string>
-    <string name="tour_shape_hide">Tersembunyi</string>
     <string name="tour_shape_hide_sub">Island baru muncul kalau ada aktivitas. Di luar itu hanya kamera yang terlihat.</string>
-    <string name="tour_eyes">Mata berkedip</string>
-    <string name="tour_eyes_sub">Di kiri dan kanan kamera</string>
+    <string name="tour_eyes_sub">Berkedip di kiri dan kanan kamera</string>
 
     <string name="tour_grant_title">Izin dari Android</string>
     <string name="tour_grant_body">Tiap tombol membuka halaman Android. Izinnya tercentang begitu kembali ke sini.</string>
@@ -44,12 +40,12 @@
     <string name="tour_fill_title">Isi island</string>
     <string name="tour_fill_body">Selebihnya ada di Pengaturan.</string>
     <string name="tour_music">Musik</string>
-    <string name="tour_music_sub">Cover dan kontrol lagu</string>
+    <string name="tour_music_sub">Sampul dan tombol lagu</string>
     <string name="tour_lyrics">Lirik</string>
     <string name="tour_lyrics_sub">Satu baris di bawah island</string>
     <string name="tour_message">Pesan</string>
     <string name="tour_message_sub">Muncul dengan tombol Balas</string>
-    <string name="tour_code">Kode OTP</string>
+    <string name="tour_code">Kode verifikasi</string>
     <string name="tour_code_sub">Muncul dengan tombol Salin</string>
     <string name="tour_prayer">Waktu sholat</string>
     <string name="tour_prayer_sub">Tampil saat waktunya tiba</string>

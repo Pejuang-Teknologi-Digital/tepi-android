@@ -34,7 +34,7 @@
     <string name="send">Kirim</string>
     <string name="settings">Pengaturan</string>
     <string name="home">Beranda</string>
-    <string name="hide_hour">Sembunyikan 1 jam</string>
+    <string name="hide_hour">Sembunyi 1 jam</string>
     <string name="unhide">Tampilkan lagi</string>
     <string name="greet_morning">Selamat pagi</string>
     <string name="greet_day">Selamat siang</string>
@@ -161,7 +161,6 @@
     <string name="cd_cam">Kamera sedang dipakai</string>
     <string name="cd_mic">Mikrofon sedang dipakai</string>
     <string name="call_incoming">Panggilan masuk</string>
-    <string name="open_maps">Buka Maps</string>
     <string name="low_battery">Baterai %1$d%%</string>
     <string name="low_battery_body">Segera isi daya</string>
     <string name="k_unreachable">Kulia tidak terjangkau</string>
@@ -170,7 +169,6 @@
     <string name="k_signed_out">Belum masuk ke Kulia</string>
     <string name="k_expired">Sesi Kulia habis. Masuk lagi.</string>
     <string name="k_trouble">Kulia sedang bermasalah</string>
-    <string name="section_connect">Integrasi</string>
     <string name="coffee">Traktir Tepi kopi</string>
     <string name="coffee_sub">QRIS di halaman Tepi</string>
     <string name="made_by">Dibuat oleh %1$s</string>
@@ -223,14 +221,14 @@
     <string name="exam_soon">Ujian: %1$s 15 menit lagi</string>
     <string name="join">Gabung</string>
     <string name="laptop">Laptop</string>
-    <string name="pc_send_files">Kirim berkas ke laptop</string>
-    <string name="pc_send_files_sub">Pilih berkas di HP ini. Masuk ke Downloads\\Tepi dan Rak di laptop</string>
+    <string name="pc_send_files">Kirim file ke laptop</string>
+    <string name="pc_send_files_sub">Pilih file di HP ini. Masuk ke Downloads\\Tepi dan Rak di laptop</string>
     <string name="send_to_laptop">Kirim ke laptop</string>
     <string name="pc_sending">Mengirim ke laptop…</string>
     <string name="pc_sent">Terkirim ke laptop</string>
     <string name="pc_send_failed">Gagal mengirim ke laptop</string>
-    <string name="pc_file_in">Berkas dari laptop</string>
-    <string name="pc_file_failed">Berkas dari laptop gagal diterima</string>
+    <string name="pc_file_in">File dari laptop</string>
+    <string name="pc_file_failed">File dari laptop gagal diterima</string>
     <string name="pc_notifs">Pesan ke laptop</string>
     <string name="pc_notifs_sub">Notifikasi pesan ikut tampil di Tepi laptop</string>
     <string name="pc_otp">Kode ke laptop</string>
@@ -288,7 +286,6 @@
     <string name="tab_prayer">Ibadah</string>
     <string name="prayer_off">Waktu sholat masih mati. Pilih kota untuk melihat jadwal hari ini.</string>
     <string name="see_all">Lihat semua</string>
-    <string name="online">tersambung</string>
     <string name="agents_idle">Tidak ada sesi agen di laptop</string>
     <string name="st_working">bekerja</string>
     <string name="st_waiting">menunggu</string>
