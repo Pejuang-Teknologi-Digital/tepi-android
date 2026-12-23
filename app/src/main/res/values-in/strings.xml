@@ -158,6 +158,7 @@
     <string name="b_vibrate">Getar</string>
     <string name="b_ring">Dering</string>
     <string name="b_audio">Tersambung</string>
+    <string name="b_charge">Mengisi</string>
     <string name="cd_cam">Kamera sedang dipakai</string>
     <string name="cd_mic">Mikrofon sedang dipakai</string>
     <string name="call_incoming">Panggilan masuk</string>

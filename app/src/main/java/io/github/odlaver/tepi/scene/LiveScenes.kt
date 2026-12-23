@@ -14,6 +14,7 @@ import io.github.odlaver.tepi.Icon
 import io.github.odlaver.tepi.Live
 import io.github.odlaver.tepi.LiveItem
 import io.github.odlaver.tepi.LiveKind
+import io.github.odlaver.tepi.Oem
 import io.github.odlaver.tepi.Pace
 import io.github.odlaver.tepi.R
 import io.github.odlaver.tepi.Secret
@@ -27,6 +28,9 @@ private val GREEN = Color.rgb(52, 199, 89)
 // Camera gap plus the rounded end
 private const val SIDE_DP = 26f
 
+// Outlasts the system's charging pill
+private const val RIVAL_MS = 5000L
+
 // Right-aligned, cut only when too long
 private fun tail(ui: Ui, c: Canvas, s: String, r: RectF, a: Float) =
     ui.text(c, s, ui.compact, r.right - min(ui.wide(s, ui.compact), r.width()), ui.baseline(ui.compact, r.centerY()), r.width(), a)
@@ -38,6 +42,7 @@ class BriefScene(host: Host) : Scene(host) {
     private val main = Handler(Looper.getMainLooper())
     private var kind: Brief? = null
     private var text = ""
+    private val rival = Oem.island(host.ctx)
     private val drop = Runnable { kind = null; host.refresh() }
 
     fun show(k: Brief, t: String) {
@@ -50,11 +55,12 @@ class BriefScene(host: Host) : Scene(host) {
             else -> t
         }
         main.removeCallbacks(drop)
-        main.postDelayed(drop, 3200)
+        main.postDelayed(drop, if (broad) RIVAL_MS else 3200)
         host.refresh()
     }
 
     override fun live() = kind != null
+    override val broad get() = rival && kind == Brief.Charging
 
     // No panel to swipe to
     override fun tab() = false
@@ -71,6 +77,11 @@ class BriefScene(host: Host) : Scene(host) {
         if (k == Brief.Charging) p.color = GREEN
         tail(ui, c, text, right, a)
         p.color = base
+        if (!broad) return
+        // The word only when it fits whole
+        val word = host.ctx.getString(R.string.b_charge)
+        val x = left.left + s + ui.s8
+        if (ui.wide(word, p) <= left.right - x) ui.text(c, word, p, x, ui.baseline(p, left.centerY()), left.right - x, a)
     }
 
     override fun drawBubble(c: Canvas, r: RectF, a: Float) {

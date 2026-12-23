@@ -34,6 +34,9 @@ class Watch(private val context: Context, private val prefs: Prefs, private val 
     var charging = false
         private set
 
+    // The system's pill rises at once
+    private val rival = Oem.island(context)
+
     private val power = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) {
             when (i.action) {
@@ -50,7 +53,7 @@ class Watch(private val context: Context, private val prefs: Prefs, private val 
                         lowBattery(level)
                     }
                 }
-                Intent.ACTION_POWER_CONNECTED -> if (prefs.bool("act.charge", true)) main.postDelayed({ charging = true; brief(Brief.Charging, "$level%") }, 400)
+                Intent.ACTION_POWER_CONNECTED -> if (prefs.bool("act.charge", true)) main.postDelayed({ charging = true; brief(Brief.Charging, "$level%") }, if (rival) 0 else 400)
                 Intent.ACTION_POWER_DISCONNECTED -> if (prefs.bool("act.charge", true)) { charging = false; brief(Brief.Unplugged, "$level%") }
                 AudioManager.RINGER_MODE_CHANGED_ACTION -> {
                     val m = audio.ringerMode

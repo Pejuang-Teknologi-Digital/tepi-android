@@ -631,7 +631,7 @@ class Island(
         }
         val a = first
         picked = when { a == null -> Kind.Hidden; a.card() -> Kind.Panel; else -> Kind.Compact }
-        if (picked != Kind.Compact || next?.card() == true) next = null
+        if (picked != Kind.Compact || next?.card() == true || broad) next = null
     }
 
     // Open bouncy, close settled
@@ -659,8 +659,14 @@ class Island(
         else -> ui.panelMax
     })
 
+    // The system's charging pill is below
+    private val broad get() = scr.shared && scenes.any { it.broad }
+
     // No lens to clear when floating
-    private fun compactWidth(s: Scene?) = (if (scr.lens) scr.pill.width() else ui.s12) + max(s?.wing() ?: 0f, scr.wingBase) * 2
+    private fun compactWidth(s: Scene?): Float {
+        val w = (if (scr.lens) scr.pill.width() else ui.s12) + max(s?.wing() ?: 0f, scr.wingBase) * 2
+        return if (broad) max(w, ui.dp(BROAD_DP)) else w
+    }
 
     // Tab bar below the content
     private fun foot(list: List<Scene>) = if (list.size > 1) ui.dp(FOOT_DP) else 0f
@@ -1604,6 +1610,7 @@ class Island(
         private const val HINT_MS = 10_000L
         private const val LAG_MS = 24L
         private const val WIDE_DP = 640f
+        private const val BROAD_DP = 250f
         private const val ROW_DP = 32f
         private const val ROW_WIDE_DP = 480f
         private const val FOOT_DP = 48f

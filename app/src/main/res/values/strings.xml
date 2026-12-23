@@ -160,6 +160,7 @@
     <string name="b_vibrate">Vibrate</string>
     <string name="b_ring">Ring</string>
     <string name="b_audio">Connected</string>
+    <string name="b_charge">Charging</string>
     <string name="cd_cam">Camera in use</string>
     <string name="cd_mic">Microphone in use</string>
     <string name="call_incoming">Incoming call</string>

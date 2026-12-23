@@ -70,6 +70,9 @@ abstract class Scene(protected val host: Host) {
     // Only a pill or dot, no panel
     open val flat get() = false
 
+    // Wide enough for the system's charging pill
+    open val broad get() = false
+
     // Personal content: hidden on the lock screen
     open val personal = false
 
