@@ -1,19 +1,46 @@
 package io.github.odlaver.tepi
 
 import android.app.AlertDialog
-import android.os.Build
+import android.app.NotificationManager
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.provider.Settings
+import android.view.Gravity
 import android.widget.LinearLayout
 
 // One settings category per page
 class Section : Page() {
     private val agenda get() = Listener.instance?.agenda
+    private val mode get() = intent.getStringExtra(MODE)
+    private var again = false
+
+    // Asked for before any permission allows it
+    private var want = false
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        want = savedInstanceState?.getBoolean(WANT) ?: intent.getBooleanExtra(WANT, false)
+        super.onCreate(savedInstanceState)
+    }
+
+    override fun onSaveInstanceState(out: Bundle) {
+        super.onSaveInstanceState(out)
+        out.putBoolean(WANT, want)
+    }
+
+    // Permissions and sub-pages may have changed meanwhile
+    override fun onResume() {
+        super.onResume()
+        if (again && mode in LIVE) rebuild()
+        again = true
+    }
 
     override fun build() {
-        when (intent.getStringExtra(MODE)) {
+        when (mode) {
             ISLAND -> island()
             ACTIVITIES -> activities()
+            LYRICS -> lyrics()
             PRODUCTIVITY -> productivity()
             REMINDERS -> reminders()
             CONNECT -> connect()
@@ -25,12 +52,15 @@ class Section : Page() {
 
     private fun island() {
         header(getString(R.string.section_island))
-        val g = group()
-        toggle(g, getString(R.string.camera_tap), getString(if (a11y()) R.string.camera_tap_sub else R.string.camera_tap_off), prefs.cameraTap, a11y(), Icon.Camera) {
-            prefs.cameraTap = it; changed()
-        }
-        toggle(g, getString(R.string.lockscreen), getString(R.string.lockscreen_sub), prefs.bool("lockscreen", true), icon = Icon.Shield) {
-            prefs.set("lockscreen", it); changed()
+        row(group(), getString(R.string.check), getString(R.string.check_sub), icon = Icon.Info) { startActivity(Intent(this, Check::class.java)) }
+        val g = group().also { (it.layoutParams as? LinearLayout.LayoutParams)?.topMargin = dpi(12f) }
+        // Both need the accessibility window
+        if (a11y()) {
+            toggle(g, getString(R.string.camera_tap), getString(R.string.camera_tap_sub), prefs.cameraTap, icon = Icon.Camera) { prefs.cameraTap = it; changed() }
+            toggle(g, getString(R.string.lockscreen), getString(R.string.lockscreen_sub), prefs.bool("lockscreen", true), icon = Icon.Shield) { prefs.set("lockscreen", it); changed() }
+        } else {
+            row(g, getString(R.string.camera_tap), getString(R.string.camera_tap_off), button(getString(R.string.turn_on), false) { Access.openSettings(this) }, Icon.Camera)
+            row(g, getString(R.string.lockscreen), getString(R.string.lockscreen_off), button(getString(R.string.turn_on), false) { Access.openSettings(this) }, Icon.Shield)
         }
         choice(g, getString(R.string.anchor), listOf("camera" to getString(R.string.anchor_camera), "center" to getString(R.string.anchor_center)), prefs.anchor, Icon.Pin) {
             prefs.anchor = it; changed()
@@ -38,16 +68,17 @@ class Section : Page() {
         // Saver: auto from RAM and battery saver
         choice(g, getString(if (Power.low(prefs)) R.string.power_low_on else R.string.power_low), listOf(
             Power.AUTO to getString(R.string.power_auto), Power.ON to getString(R.string.power_on), Power.OFF to getString(R.string.power_off),
-        ), prefs.lowPower, Icon.Battery) { prefs.lowPower = it; changed()
-        }
+        ), prefs.lowPower, Icon.Battery) { prefs.lowPower = it; changed() }
         row(g, getString(R.string.calibrate), getString(R.string.calibrate_sub), icon = Icon.Camera) {
             startActivity(Intent(this, Pane::class.java).putExtra(MODE, Pane.CALIBRATE))
         }
         toggle(g, getString(R.string.hide_landscape), getString(R.string.hide_landscape_sub), prefs.hideLandscape, icon = Icon.Layers) { prefs.hideLandscape = it; changed() }
         // Accessibility window alone cannot see the status bar
-        val sees = Access.instance == null || android.provider.Settings.canDrawOverlays(this)
-        toggle(g, getString(R.string.hide_fullscreen), getString(if (sees) R.string.hide_fullscreen_sub else R.string.hide_fullscreen_locked),
-            prefs.hideFullscreen, sees, Icon.Hide) { prefs.hideFullscreen = it; changed() }
+        val sees = !a11y() || Settings.canDrawOverlays(this)
+        if (sees) toggle(g, getString(R.string.hide_fullscreen), getString(R.string.hide_fullscreen_sub), prefs.hideFullscreen, icon = Icon.Hide) { prefs.hideFullscreen = it; changed() }
+        else row(g, getString(R.string.hide_fullscreen), getString(R.string.hide_fullscreen_locked), button(getString(R.string.grant), false) {
+            startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
+        }, Icon.Hide)
         label(getString(R.string.gestures))
         val h = group()
         for ((t, d, i) in listOf(
@@ -65,7 +96,12 @@ class Section : Page() {
         header(getString(R.string.section_activities))
         val g = group()
         toggle(g, getString(R.string.music), getString(R.string.music_sub), prefs.music, icon = Icon.Music) { prefs.music = it; changed() }
+        choice(g, getString(R.string.bars), listOf("short" to getString(R.string.bars_short), "always" to getString(R.string.bars_always), "still" to getString(R.string.bars_still)),
+            prefs.musicBars, Icon.Stretch, getString(R.string.bars_sub).takeIf { prefs.musicBars == "always" }) { prefs.musicBars = it; changed() }
         toggle(g, getString(R.string.lyrics), getString(R.string.lyrics_sub), prefs.lyrics, icon = Icon.Lyrics) { prefs.lyrics = it; changed() }
+        row(g, getString(R.string.lock_lyrics), null, text(getString(if (prefs.lockLyrics && (a11y() || UpdateCheck.canNotify(this))) R.string.on else R.string.off), 13f, sub), Icon.Shield) {
+            startActivity(Intent(this, Section::class.java).putExtra(MODE, LYRICS))
+        }
         toggle(g, getString(R.string.lyrics_online), getString(R.string.lyrics_online_sub), prefs.lyricsOnline, icon = Icon.Globe) { prefs.lyricsOnline = it; changed() }
         label(getString(R.string.messages))
         val m = group()
@@ -90,7 +126,85 @@ class Section : Page() {
             Quad("act.ringer", R.string.act_ringer, R.string.act_ringer_sub, Icon.Bell),
             Quad("act.audio", R.string.act_audio, R.string.act_audio_sub, Icon.Headphones),
             Quad("act.privacy", R.string.act_privacy, R.string.act_privacy_sub, Icon.Shield),
-        )) toggle(s, getString(title), getString(detail), prefs.bool(key, true), icon = icon) { prefs.set(key, it); changed() }
+        )) toggle(s, getString(title), getString(detail), prefs.bool(key, true), icon = icon) { prefs.set(key, it); changed(); Listener.instance?.recount() }
+    }
+
+    // Lock lyrics: drawn, or a notification
+    private fun lyrics() {
+        val over = a11y()
+        val note = UpdateCheck.canNotify(this)
+        if (over || note) { if (want) { want = false; prefs.lockLyrics = true; changed() } }
+        else if (prefs.lockLyrics) want = true
+        header(getString(R.string.lock_lyrics))
+        val g = group()
+        toggle(g, getString(R.string.lock_lyrics), getString(R.string.lock_lyrics_sub), prefs.lockLyrics && (over || note), icon = Icon.Lyrics) {
+            want = it && !over && !note
+            prefs.lockLyrics = it && !want
+            changed()
+            soon()
+        }
+        if (want) {
+            label(getString(R.string.lock_need))
+            val n = group()
+            row(n, getString(R.string.perm_access), getString(R.string.lock_access_sub), button(getString(R.string.turn_on)) { Access.openSettings(this) }, Icon.Hand)
+            row(n, getString(R.string.lock_note), getString(R.string.lock_note_sub), button(getString(R.string.grant)) { askNotes() }, Icon.Bell)
+        }
+        if (!prefs.lockLyrics || (!over && !note)) return
+        if (!prefs.lyrics || !prefs.music) row(g, getString(R.string.lock_lyrics_off), null, button(getString(R.string.turn_on)) {
+            prefs.lyrics = true; prefs.music = true; changed(); rebuild()
+        }, Icon.Music)
+        else if (Power.low(prefs)) note(getString(R.string.lock_low))
+        // No accessibility, no mode to choose
+        if (over) choice(g, getString(R.string.lock_mode), listOf("auto" to getString(R.string.lock_mode_auto), "note" to getString(R.string.lock_note)), prefs.lockMode, Icon.Layers,
+            getString(R.string.lock_mode_sub)) { prefs.lockMode = it; changed() }
+        else row(g, getString(R.string.perm_access), getString(R.string.lock_access_better), button(getString(R.string.turn_on), false) { Access.openSettings(this) }, Icon.Hand)
+        if (over && prefs.lockMode != "note") drawn() else noted(note)
+    }
+
+    private fun drawn() {
+        val wide = resources.displayMetrics.widthPixels > resources.displayMetrics.heightPixels
+        val view = LockPreview(this, prefs, Listener.instance?.verse?.art)
+        col.addView(view, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+            gravity = Gravity.CENTER_HORIZONTAL; topMargin = dpi(20f); bottomMargin = dpi(20f)
+        })
+        val g = group()
+        slider(g, getString(if (wide) R.string.lock_y_wide else R.string.lock_y), 0, 100, prefs.lockY(wide), {
+            when (it) { 0 -> getString(R.string.lock_y_top); 100 -> getString(R.string.lock_y_low); else -> "$it%" }
+        }, Icon.Pin) { prefs.setLockY(wide, it); view.fit(); Listener.instance?.lockChanged() }
+        choice(g, getString(R.string.lock_size), listOf(R.string.size_small, R.string.size_medium, R.string.size_large).mapIndexed { i, s -> i to getString(s) }, prefs.lockSize, Icon.Note) { prefs.lockSize = it; changed() }
+        choice(g, getString(R.string.lock_align), listOf("left" to getString(R.string.align_left), "center" to getString(R.string.align_center)), prefs.lockAlign, Icon.Lyrics) { prefs.lockAlign = it; changed() }
+        toggle(g, getString(R.string.lock_cover), getString(R.string.lock_cover_sub), prefs.lockCover, icon = Icon.Drop) { prefs.lockCover = it; view.fit(); changed() }
+        choice(g, getString(R.string.lock_awake), listOf("off" to getString(R.string.off), "charge" to getString(R.string.lock_awake_charge)), prefs.lockAwake, Icon.Bolt,
+            getString(R.string.lock_awake_sub).takeIf { prefs.lockAwake == "charge" }) { prefs.lockAwake = it; changed() }
+    }
+
+    private fun noted(allowed: Boolean) {
+        val g = group().also { (it.layoutParams as? LinearLayout.LayoutParams)?.topMargin = dpi(12f) }
+        if (!allowed) { row(g, getString(R.string.lock_note), getString(R.string.lock_note_sub), button(getString(R.string.grant)) { askNotes() }, Icon.Bell); return }
+        if (Build.VERSION.SDK_INT < 36) { row(g, getString(R.string.lock_note), getString(R.string.lock_note_sub), icon = Icon.Bell); return }
+        val ok = try { getSystemService(NotificationManager::class.java).canPostPromotedNotifications() } catch (_: Throwable) { false }
+        if (ok) toggle(g, getString(R.string.lock_live), getString(R.string.lock_live_sub), prefs.lockLive, icon = Icon.Pin) { prefs.lockLive = it; changed() }
+        else row(g, getString(R.string.lock_live), getString(R.string.lock_live_off), button(getString(R.string.grant), false) {
+            settings("android.settings.APP_NOTIFICATION_PROMOTION_SETTINGS")
+        }, Icon.Pin)
+    }
+
+    private fun askNotes() {
+        if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 44) else settings(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+    }
+
+    // Android stops asking after two refusals
+    override fun onRequestPermissionsResult(code: Int, names: Array<out String>, got: IntArray) {
+        super.onRequestPermissionsResult(code, names, got)
+        if (Build.VERSION.SDK_INT < 33 || code != 44) return
+        if (UpdateCheck.canNotify(this)) { changed(); rebuild() }
+        else if (!shouldShowRequestPermissionRationale(android.Manifest.permission.POST_NOTIFICATIONS)) settings(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+    }
+
+    private fun settings(action: String) {
+        for (a in listOf(action, Settings.ACTION_APP_NOTIFICATION_SETTINGS)) {
+            try { startActivity(Intent(a).putExtra(Settings.EXTRA_APP_PACKAGE, packageName)); return } catch (_: Exception) { }
+        }
     }
 
     private fun productivity() {
@@ -101,23 +215,25 @@ class Section : Page() {
         row(g, getString(R.string.shelf), getString(R.string.shelf_sub), icon = Icon.Shelf) { startActivity(Intent(this, Items::class.java).putExtra(Items.MODE, Items.SHELF)) }
     }
 
+    private fun replan() { Listener.instance?.reminders?.replan() }
+
     private fun reminders() {
         header(getString(R.string.section_reminders))
         val r = group()
-        toggle(r, getString(R.string.pray), getString(R.string.pray_sub), prefs.bool("pray", false), icon = Icon.Moon) { prefs.set("pray", it); rebuild() }
+        toggle(r, getString(R.string.pray), getString(R.string.pray_sub), prefs.bool("pray", false), icon = Icon.Moon) { prefs.set("pray", it); replan(); soon() }
         if (prefs.bool("pray", false)) {
-            choice(r, getString(R.string.pray_city), Prayer.cities.map { it.name to it.name }, prefs.str("pray.city", ""), Icon.Pin) { prefs.set("pray.city", it) }
+            choice(r, getString(R.string.pray_city), Prayer.cities.map { it.name to it.name }, prefs.str("pray.city", ""), Icon.Pin) { prefs.set("pray.city", it); replan() }
             choice(r, getString(R.string.pray_before), listOf(0, 5, 10, 15).map { it to if (it == 0) getString(R.string.off) else getString(R.string.t_min_n, it) },
-                prefs.int("pray.before", 10), Icon.Bell) { prefs.set("pray.before", it) }
+                prefs.int("pray.before", 10), Icon.Bell) { prefs.set("pray.before", it); replan() }
         }
         val w = group().also { (it.layoutParams as? LinearLayout.LayoutParams)?.topMargin = dpi(12f) }
-        toggle(w, getString(R.string.drink), getString(R.string.drink_sub), prefs.bool("drink", false), icon = Icon.Drop) { prefs.set("drink", it); rebuild() }
+        toggle(w, getString(R.string.drink), getString(R.string.drink_sub), prefs.bool("drink", false), icon = Icon.Drop) { prefs.set("drink", it); replan(); soon() }
         if (prefs.bool("drink", false)) {
             choice(w, getString(R.string.every), listOf(30, 45, 60, 90).map { it to getString(R.string.t_min_n, it) }, prefs.int("drink.every", 60), Icon.Timer) { prefs.set("drink.every", it) }
             choice(w, getString(R.string.drink_goal), listOf(6, 8, 10, 12).map { it to getString(R.string.glasses, it) }, prefs.int("drink.goal", 8), Icon.Check) { prefs.set("drink.goal", it) }
         }
-        toggle(w, getString(R.string.eyes), getString(R.string.eyes_sub), prefs.bool("eyes", false), icon = Icon.Eye) { prefs.set("eyes", it) }
-        toggle(w, getString(R.string.stretch), getString(R.string.stretch_sub), prefs.bool("stretch", false), icon = Icon.Stretch) { prefs.set("stretch", it); rebuild() }
+        toggle(w, getString(R.string.eyes), getString(R.string.eyes_sub), prefs.bool("eyes", false), icon = Icon.Eye) { prefs.set("eyes", it); replan() }
+        toggle(w, getString(R.string.stretch), getString(R.string.stretch_sub), prefs.bool("stretch", false), icon = Icon.Stretch) { prefs.set("stretch", it); replan(); soon() }
         if (prefs.bool("stretch", false)) {
             choice(w, getString(R.string.every), listOf(30, 60, 90).map { it to getString(R.string.t_min_n, it) }, prefs.int("stretch.every", 60), Icon.Timer) { prefs.set("stretch.every", it) }
         }
@@ -287,9 +403,14 @@ class Section : Page() {
         const val LINK = "link"
         const val ISLAND = "island"
         const val ACTIVITIES = "activities"
+        const val LYRICS = "lyrics"
+        const val WANT = "want"
         const val PRODUCTIVITY = "productivity"
         const val REMINDERS = "reminders"
         const val CONNECT = "connect"
         const val ABOUT = "about"
+
+        // Pages without text fields
+        private val LIVE = setOf(ISLAND, ACTIVITIES, LYRICS)
     }
 }

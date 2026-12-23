@@ -1,19 +1,18 @@
 package io.github.odlaver.tepi
 
-import android.Manifest
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 
 // Daily check for a newer Tepi
 object UpdateCheck {
     private const val DAY = 24 * 60 * 60 * 1000L
+    private const val RETRY = 6 * 60 * 60 * 1000L
     private const val CHANNEL = "update"
     private const val ID = 7
     @Volatile private var busy = false
@@ -24,8 +23,10 @@ object UpdateCheck {
     fun maybe(c: Context, p: Prefs, found: (Release) -> Unit) {
         if (!on(p) || busy) return
         val now = System.currentTimeMillis()
-        if (now - p.sp.getLong("update.last", 0L) < DAY) return
+        // A clock set back may ask again
+        if (now - p.sp.getLong("update.last", 0L) in 0 until DAY || now - p.sp.getLong("update.tried", 0L) in 0 until RETRY) return
         busy = true
+        p.sp.edit().putLong("update.tried", now).apply()
         Thread {
             try {
                 val rel = Update.latest() ?: return@Thread
@@ -44,8 +45,8 @@ object UpdateCheck {
         Intent(Intent.ACTION_VIEW, Uri.parse(rel.apk)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 
-    fun canNotify(c: Context) = Build.VERSION.SDK_INT < 33 ||
-        c.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+    // Permission given and not muted in settings
+    fun canNotify(c: Context) = c.getSystemService(NotificationManager::class.java)?.areNotificationsEnabled() == true
 
     // System notification stays until tapped
     private fun notify(c: Context, rel: Release) {

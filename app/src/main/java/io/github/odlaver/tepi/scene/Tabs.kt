@@ -4,72 +4,141 @@ import android.content.Intent
 import android.graphics.Canvas
 import android.graphics.RectF
 import android.net.Uri
+import android.text.StaticLayout
 import io.github.odlaver.tepi.Agenda
+import io.github.odlaver.tepi.AgentRun
+import io.github.odlaver.tepi.Block
+import io.github.odlaver.tepi.City
+import io.github.odlaver.tepi.ClassSlot
 import io.github.odlaver.tepi.Icon
+import io.github.odlaver.tepi.Note
 import io.github.odlaver.tepi.Notes
+import io.github.odlaver.tepi.Pace
+import io.github.odlaver.tepi.Pc
 import io.github.odlaver.tepi.Prayer
 import io.github.odlaver.tepi.R
 import io.github.odlaver.tepi.Reminders
 import io.github.odlaver.tepi.Shelf
 import io.github.odlaver.tepi.ShelfItem
+import io.github.odlaver.tepi.Task
+import io.github.odlaver.tepi.Ui
 import java.text.DateFormat
 import java.util.Calendar
 import java.util.Date
+import kotlin.math.max
+import kotlin.math.min
 
-// Base for always-present tabs: title, list, one action row
+// Tap targets laid while drawing, boxes reused
+class Taps {
+    private class Spot {
+        val box = RectF()
+        var id = 0
+    }
+    private val spots = ArrayList<Spot>()
+    private var n = 0
+
+    fun clear() { n = 0 }
+
+    fun add(id: Int, l: Float, t: Float, r: Float, b: Float): RectF {
+        if (n == spots.size) spots.add(Spot())
+        val s = spots[n++]
+        s.id = id
+        s.box.set(l, t, r, b)
+        return s.box
+    }
+
+    // One of several equal buttons
+    fun slot(ui: Ui, id: Int, r: RectF, y: Float, i: Int, of: Int): RectF {
+        val w = (r.width() - ui.s8 * (of - 1)) / of
+        val x = r.left + i * (w + ui.s8)
+        return add(id, x, y, x + w, y + ui.btnH)
+    }
+
+    // Exact box first, widened ones second
+    fun at(ui: Ui, x: Float, y: Float): Int {
+        for (i in 0 until n) if (spots[i].box.contains(x, y)) return spots[i].id
+        for (i in 0 until n) if (ui.hit(spots[i].box, x, y)) return spots[i].id
+        return NONE
+    }
+
+    companion object {
+        const val NONE = -1
+    }
+}
+
+// Shared paint, so its alpha returns
+fun StaticLayout.drawAt(c: Canvas, x: Float, y: Float, a: Float) {
+    val p = paint
+    val base = p.alpha
+    p.alpha = (base * a).toInt()
+    c.save()
+    c.translate(x, y)
+    draw(c)
+    c.restore()
+    p.alpha = base
+}
+
+private const val LONG = 120
+private const val END = 100
+private const val ACT = 200
+
+// Always-present tabs: title, list, action row
 abstract class TabScene(host: Host) : Scene(host) {
-    protected val hits = ArrayList<Pair<RectF, () -> Unit>>()
+    protected class Line(val title: String, val detail: String = "", val end: String = "")
+
+    protected val taps = Taps()
     protected val tmp = RectF()
-    protected val rowH get() = ui.dp(40f)
+    private val note = Block(2)
+    protected val top get() = ui.dp(18f) + ui.s12
+    protected val rowH get() = ui.tap
 
     override fun live() = false
     override fun keepOpen() = true
     override fun tab() = true
     override fun drawCompact(c: Canvas, left: RectF, right: RectF, a: Float) {}
 
-    protected fun head(c: Canvas, r: RectF, icon: Icon, title: String, end: String?, a: Float): Float {
+    // Rows left after the header and buttons
+    protected fun fits(n: Int, used: Float) = min(n, max(1, ((host.room - used) / rowH).toInt()))
+
+    protected fun head(c: Canvas, r: RectF, icon: Icon, title: String, end: String, a: Float): Float {
         ui.icon(c, icon, r.left + ui.dp(9f), r.top + ui.dp(9f), ui.dp(16f), ui.sub, a)
         ui.text(c, title, ui.label, r.left + ui.dp(26f), ui.baseline(ui.label, r.top + ui.dp(9f)), r.width() - ui.dp(120f), a)
-        if (end != null) ui.textEnd(c, end, ui.body, r.right, ui.baseline(ui.body, r.top + ui.dp(9f)), a)
-        return r.top + ui.dp(18f) + ui.s12
+        if (end.isNotEmpty()) ui.textEnd(c, end, ui.body, r.right, ui.baseline(ui.body, r.top + ui.dp(9f)), a)
+        return r.top + top
     }
 
     // Two-line row; optional trailing icon button
-    protected fun item(c: Canvas, r: RectF, y: Float, title: String, detail: String, a: Float, end: String? = null, endIcon: Icon? = null, onEnd: (() -> Unit)? = null, onTap: (() -> Unit)? = null) {
-        val btn = if (endIcon != null) ui.dp(32f) else 0f
-        val endW = if (end != null) ui.body.measureText(end) + ui.s8 else 0f
-        ui.text(c, title, ui.label, r.left, y + ui.dp(14f), r.width() - btn - endW - ui.s8, a)
-        if (detail.isNotEmpty()) ui.text(c, detail, ui.body, r.left, y + ui.dp(30f), r.width() - btn - ui.s8, a)
-        if (end != null) ui.textEnd(c, end, ui.body, r.right - btn - (if (btn > 0) ui.s8 else 0f), y + ui.dp(14f), a)
-        if (endIcon != null && onEnd != null) {
-            val b = RectF(r.right - btn, y + (rowH - btn) / 2 - ui.dp(2f), r.right, y + (rowH + btn) / 2 - ui.dp(2f))
-            ui.fill(c, b, btn / 2, ui.fill, a)
-            ui.icon(c, endIcon, b.centerX(), b.centerY(), ui.dp(16f), ui.ink, a)
-            hits.add(b to onEnd)
+    protected fun item(c: Canvas, r: RectF, y: Float, l: Line, a: Float, row: Int = Taps.NONE, icon: Icon? = null, act: Int = Taps.NONE) {
+        val right = if (icon != null) r.right - ui.dp(32f) - ui.s8 else r.right
+        val endW = if (l.end.isNotEmpty()) ui.wide(l.end, ui.body) + ui.s8 else 0f
+        ui.text(c, l.title, ui.label, r.left, y + ui.dp(16f), right - r.left - endW, a)
+        if (l.detail.isNotEmpty()) ui.text(c, l.detail, ui.body, r.left, y + ui.dp(32f), right - r.left, a)
+        if (l.end.isNotEmpty()) ui.textEnd(c, l.end, ui.body, right, y + ui.dp(16f), a)
+        if (icon != null) {
+            val b = taps.add(act, r.right - ui.dp(32f), y + ui.s4, r.right, y + ui.dp(36f))
+            ui.fill(c, b, ui.s16, ui.fill, a)
+            ui.icon(c, icon, b.centerX(), b.centerY(), ui.dp(16f), ui.ink, a)
         }
-        if (onTap != null) hits.add(RectF(r.left, y, r.right - btn - ui.s8, y + rowH - ui.s4) to onTap)
+        if (row != Taps.NONE) taps.add(row, r.left, y, right, y + rowH)
     }
 
-    protected fun empty(c: Canvas, r: RectF, y: Float, text: String, a: Float) =
-        ui.text(c, text, ui.body, r.left, y + ui.dp(16f), r.width(), a)
+    protected fun empty(c: Canvas, r: RectF, y: Float, text: Int, a: Float) =
+        note.of(host.ctx.getString(text), ui.body, r.width().toInt()).drawAt(c, r.left, y + ui.s4, a)
 
-    protected fun actions(c: Canvas, r: RectF, y: Float, list: List<Action>, a: Float) {
-        val gap = ui.s8
-        val bw = (r.width() - gap * (list.size - 1)) / list.size
-        list.forEachIndexed { i, act ->
-            val br = RectF(r.left + i * (bw + gap), y, r.left + i * (bw + gap) + bw, y + ui.btnH)
-            ui.button(c, br, act.label, a, act.primary, act.icon)
-            hits.add(br to { act.run() })
-        }
-    }
+    protected fun chip(c: Canvas, r: RectF, y: Float, id: Int, text: Int, icon: Icon, primary: Boolean, a: Float, i: Int = 0, of: Int = 1) =
+        ui.button(c, taps.slot(ui, id, r, y, i, of), host.ctx.getString(text), a, primary, icon)
+
+    protected open fun hit(id: Int) {}
 
     override fun tap(x: Float, y: Float): Boolean {
-        for ((r, act) in hits) if (r.contains(x, y)) { host.haptic(); act(); host.refresh(); return true }
-        return false
+        val id = taps.at(ui, x, y)
+        if (id == Taps.NONE) return false
+        host.haptic()
+        hit(id)
+        host.refresh()
+        return true
     }
 }
-
-private val hm = DateFormat.getTimeInstance(DateFormat.SHORT)
 
 // Today's classes, then tasks
 class AgendaTab(host: Host, private val agenda: Agenda, private val connect: () -> Unit) : TabScene(host) {
@@ -78,51 +147,78 @@ class AgendaTab(host: Host, private val agenda: Agenda, private val connect: () 
     override val priority = 30
     override val order = 3
 
-    // Recomputed when the list or the day changes
-    private var todayFor: Any? = null
-    private var todayDay = -1
-    private var todayList: List<io.github.odlaver.tepi.ClassSlot> = emptyList()
+    private val hm = DateFormat.getTimeInstance(DateFormat.SHORT)
+    private var slots: List<ClassSlot> = emptyList()
+    private var tasks: List<Task> = emptyList()
+    private var minute = -1L
+    private var linked = false
+    private var count = ""
 
-    private fun today(): List<io.github.odlaver.tepi.ClassSlot> {
+    // First the classes, then the tasks
+    private val lines = ArrayList<Line>()
+    private var classes = 0
+
+    override fun pace(panel: Boolean) = if (panel) Pace.Minute else Pace.Still
+    override fun seen(on: Boolean) { if (!on) minute = -1L }
+
+    // Rebuilt when list or minute changes
+    private fun load() {
+        val m = System.currentTimeMillis() / 60_000L
+        if (agenda.slots === slots && agenda.tasks === tasks && m == minute) return
+        slots = agenda.slots
+        tasks = agenda.tasks
+        minute = m
+        linked = slots.isNotEmpty() || tasks.isNotEmpty() || agenda.any
+        count = if (tasks.isEmpty()) "" else host.ctx.getString(R.string.tasks_n, tasks.size)
+        lines.clear()
+        for (s in slots) if (lines.size < 3 && today(s.start)) lines.add(line(s))
+        classes = lines.size
+        for (t in tasks.take(4)) lines.add(Line(t.title, t.course, whenText(host, t.deadline, t.dateOnly)))
+    }
+
+    private fun today(at: Long): Boolean {
         val now = Calendar.getInstance()
-        val d = now.get(Calendar.DAY_OF_YEAR)
-        if (agenda.slots === todayFor && d == todayDay) return todayList
-        val c = Calendar.getInstance()
-        todayList = agenda.slots.filter { c.timeInMillis = it.start; c.get(Calendar.DAY_OF_YEAR) == d && c.get(Calendar.YEAR) == now.get(Calendar.YEAR) }.take(3)
-        todayFor = agenda.slots
-        todayDay = d
-        return todayList
+        val c = Calendar.getInstance().apply { timeInMillis = at }
+        return c.get(Calendar.DAY_OF_YEAR) == now.get(Calendar.DAY_OF_YEAR) && c.get(Calendar.YEAR) == now.get(Calendar.YEAR)
+    }
+
+    private fun line(s: ClassSlot): Line {
+        val room = if (s.room.isNotEmpty()) s.room else if (s.online) "Online" else ""
+        val tag = if (s.cancelled) host.ctx.getString(R.string.cancelled) else if (s.exam) host.ctx.getString(R.string.exam) else ""
+        val detail = listOf(hm.format(Date(s.start)) + "–" + hm.format(Date(s.end)), room, tag).filter { it.isNotEmpty() }.joinToString(" · ")
+        return Line(s.title, detail, whenText(host, s.start))
     }
 
     override fun panelHeight(w: Float): Float {
-        if (!agenda.any) return ui.dp(18f) + ui.s12 + ui.dp(36f) + ui.s12 + ui.btnH
-        val n = today().size + agenda.tasks.take(4).size
-        return ui.dp(18f) + ui.s12 + maxOf(1, n) * rowH
+        load()
+        if (!linked) return top + ui.dp(36f) + ui.s12 + ui.btnH
+        return top + max(1, fits(lines.size, top)) * rowH
     }
 
     override fun drawPanel(c: Canvas, r: RectF, a: Float) {
-        hits.clear()
-        var y = head(c, r, Icon.Book, host.ctx.getString(R.string.tab_agenda), if (agenda.tasks.isNotEmpty()) host.ctx.getString(R.string.tasks_n, agenda.tasks.size) else null, a)
-        if (!agenda.any) {
-            empty(c, r, y, host.ctx.getString(R.string.agenda_empty), a)
-            actions(c, r, y + ui.dp(36f) + ui.s12, listOf(Action(host.ctx.getString(R.string.connect_now), true, Icon.Link) { connect(); host.collapse() }), a)
+        load()
+        taps.clear()
+        var y = head(c, r, Icon.Book, host.ctx.getString(R.string.tab_agenda), count, a)
+        if (!linked) {
+            empty(c, r, y, R.string.agenda_empty, a)
+            chip(c, r, y + ui.dp(36f) + ui.s12, END, R.string.connect_now, Icon.Link, true, a)
             return
         }
-        val classes = today()
-        val tasks = agenda.tasks.take(4)
-        if (classes.isEmpty() && tasks.isEmpty()) { empty(c, r, y, host.ctx.getString(R.string.agenda_clear), a); return }
-        for (s in classes) {
-            val room = if (s.room.isNotEmpty()) s.room else if (s.online) "Online" else ""
-            val tag = if (s.cancelled) host.ctx.getString(R.string.cancelled) else if (s.exam) host.ctx.getString(R.string.exam) else ""
-            item(c, r, y, s.title, listOf(hm.format(Date(s.start)) + "–" + hm.format(Date(s.end)), room, tag).filter { it.isNotEmpty() }.joinToString(" · "), a, whenText(host, s.start))
+        if (lines.isEmpty()) { empty(c, r, y, R.string.agenda_clear, a); return }
+        for (i in 0 until fits(lines.size, top)) {
+            val t = tasks.getOrNull(i - classes)
+            item(c, r, y, lines[i], a, if (t?.url != null) i else Taps.NONE, if (t == null || t.readOnly) null else Icon.Check, ACT + i)
             y += rowH
         }
-        for (t in tasks) {
-            item(c, r, y, t.title, t.course, a, whenText(host, t.deadline, t.dateOnly),
-                if (t.readOnly) null else Icon.Check, { agenda.done(t) { host.refresh() } },
-                t.url?.let { u -> { host.open(Intent(Intent.ACTION_VIEW, Uri.parse(u))); host.collapse() } })
-            y += rowH
-        }
+    }
+
+    override fun hit(id: Int) {
+        if (id == END) { connect(); host.collapse(); return }
+        val t = tasks.getOrNull(id % ACT - classes) ?: return
+        if (id >= ACT) { agenda.done(t) { host.refresh() }; return }
+        val url = t.url ?: return
+        host.open(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        host.collapse()
     }
 }
 
@@ -132,40 +228,76 @@ class PrayerTab(host: Host, private val rem: Reminders, private val setup: () ->
     override val priority = 25
     override val order = 4
 
+    private val hm = DateFormat.getTimeInstance(DateFormat.SHORT)
+    private var city: City? = null
+    private var times: LongArray? = null
+    private val clocks = Array(6) { "" }
+    private var minute = -1L
+    private var water = Line("")
+
+    override fun pace(panel: Boolean) = if (panel) Pace.Minute else Pace.Still
+    override fun seen(on: Boolean) { minute = -1L }
+
     override fun panelHeight(w: Float): Float {
-        var h = ui.dp(18f) + ui.s12
-        h += if (rem.prayOn) ui.dp(52f) else ui.dp(36f) + ui.s12 + ui.btnH
-        h += ui.s16 + rowH
-        return h
+        city = if (rem.prayOn) rem.city() else null
+        return top + (if (city != null) ui.dp(52f) else ui.dp(36f) + ui.s12 + ui.btnH) + ui.s16 + rowH
+    }
+
+    private fun load() {
+        val t = city?.let { Prayer.today(it) }
+        if (t !== times) {
+            times = t
+            if (t != null) for (i in t.indices) clocks[i] = hm.format(Date(t[i]))
+        }
+        val m = System.currentTimeMillis() / 60_000L
+        if (m == minute) return
+        minute = m
+        water = Line(host.ctx.getString(R.string.n_drink), host.ctx.getString(R.string.n_drink_count, rem.drinkCount(), rem.drinkGoal()))
     }
 
     override fun drawPanel(c: Canvas, r: RectF, a: Float) {
-        hits.clear()
-        val city = rem.city()
-        var y = head(c, r, Icon.Moon, host.ctx.getString(R.string.tab_prayer), if (rem.prayOn) city?.name else null, a)
-        if (rem.prayOn && city != null) {
-            // Five times in a row, next one lit
-            val times = Prayer.today(city)
-            val (next, _) = Prayer.next(city)
-            val idx = intArrayOf(0, 2, 3, 4, 5)
-            val w = r.width() / idx.size
-            idx.forEachIndexed { i, p ->
-                val cell = RectF(r.left + i * w + ui.dp(2f), y, r.left + (i + 1) * w - ui.dp(2f), y + ui.dp(52f))
-                val on = p == next
-                ui.fill(c, cell, ui.dp(12f), if (on) ui.ink else ui.fill, a)
-                val ink = if (on) ui.labelDark else ui.label
-                ui.centered(c, Prayer.names[p], if (on) ui.labelDark else ui.body, cell.centerX(), cell.top + ui.dp(17f), cell.width() - ui.s8, a)
-                ui.centered(c, hm.format(Date(times[p])), ink, cell.centerX(), cell.top + ui.dp(36f), cell.width() - ui.s8, a)
+        load()
+        taps.clear()
+        val t = times
+        var y = head(c, r, Icon.Moon, host.ctx.getString(R.string.tab_prayer), city?.name.orEmpty(), a)
+        if (t != null) {
+            // Five times, next one lit
+            val next = next(t)
+            val w = r.width() / (t.size - 1)
+            var x = r.left
+            for (i in t.indices) {
+                if (i == SUNRISE) continue
+                tmp.set(x + ui.dp(2f), y, x + w - ui.dp(2f), y + ui.dp(52f))
+                ui.fill(c, tmp, ui.dp(12f), if (i == next) ui.ink else ui.fill, a)
+                ui.centered(c, Prayer.names[i], if (i == next) ui.labelDark else ui.body, tmp.centerX(), tmp.top + ui.dp(17f), tmp.width() - ui.s8, a)
+                ui.centered(c, clocks[i], if (i == next) ui.labelDark else ui.label, tmp.centerX(), tmp.top + ui.dp(36f), tmp.width() - ui.s8, a)
+                x += w
             }
             y += ui.dp(52f)
         } else {
-            empty(c, r, y, host.ctx.getString(R.string.prayer_off), a)
-            actions(c, r, y + ui.dp(36f) + ui.s12, listOf(Action(host.ctx.getString(R.string.turn_on), true, Icon.Moon) { setup(); host.collapse() }), a)
-            y += ui.dp(36f) + ui.s12 + ui.btnH
+            empty(c, r, y, R.string.prayer_off, a)
+            y += ui.dp(36f) + ui.s12
+            chip(c, r, y, END, R.string.turn_on, Icon.Moon, true, a)
+            y += ui.btnH
         }
-        y += ui.s16
-        item(c, r, y, host.ctx.getString(R.string.n_drink), host.ctx.getString(R.string.n_drink_count, rem.drinkCount(), rem.drinkGoal()), a,
-            endIcon = Icon.Plus, onEnd = { rem.drank() })
+        item(c, r, y + ui.s16, water, a, icon = Icon.Plus, act = ACT)
+    }
+
+    // After Isya it is Subuh again
+    private fun next(t: LongArray): Int {
+        val now = System.currentTimeMillis()
+        for (i in t.indices) if (i != SUNRISE && t[i] > now) return i
+        return 0
+    }
+
+    override fun hit(id: Int) {
+        if (id == END) { setup(); host.collapse(); return }
+        rem.drank()
+        minute = -1L
+    }
+
+    private companion object {
+        const val SUNRISE = 1
     }
 }
 
@@ -175,23 +307,43 @@ class NotesTab(host: Host, private val notes: Notes, private val add: () -> Unit
     override val priority = 15
     override val order = 6
 
-    override fun panelHeight(w: Float) = ui.dp(18f) + ui.s12 + maxOf(1, minOf(3, notes.all().size)) * rowH + ui.s8 + ui.btnH
+    private var from: List<Note>? = null
+    private var lines: List<Line> = emptyList()
+    private var count = ""
+
+    private fun load() {
+        val list = notes.all()
+        if (list === from) return
+        from = list
+        count = if (list.isEmpty()) "" else list.size.toString()
+        lines = list.take(3).map { n ->
+            val first = n.text.lineSequence().first()
+            val rest = n.text.removePrefix(first).trim().take(LONG).replace('\n', ' ')
+            Line(first.take(LONG), rest.ifEmpty { if (n.pinned) host.ctx.getString(R.string.note_pinned) else "" })
+        }
+    }
+
+    private fun shown() = fits(lines.size, top + ui.s8 + ui.btnH)
+
+    override fun panelHeight(w: Float): Float {
+        load()
+        return top + max(1, shown()) * rowH + ui.s8 + ui.btnH
+    }
 
     override fun drawPanel(c: Canvas, r: RectF, a: Float) {
-        hits.clear()
-        val list = notes.all()
-        var y = head(c, r, Icon.Note, host.ctx.getString(R.string.notes), if (list.isNotEmpty()) list.size.toString() else null, a)
-        if (list.isEmpty()) { empty(c, r, y, host.ctx.getString(R.string.notes_empty), a); y += rowH }
-        for (n in list.take(3)) {
-            val firstLine = n.text.lineSequence().first()
-            val rest = n.text.removePrefix(firstLine).trim().replace('\n', ' ')
-            item(c, r, y, firstLine, rest.ifEmpty { if (n.pinned) host.ctx.getString(R.string.note_pinned) else "" }, a, onTap = { all(); host.collapse() })
-            y += rowH
-        }
-        actions(c, r, y + ui.s8, listOf(
-            Action(host.ctx.getString(R.string.note_new), true, Icon.Plus) { add() },
-            Action(host.ctx.getString(R.string.see_all), false, Icon.Tasks) { all(); host.collapse() },
-        ), a)
+        load()
+        taps.clear()
+        var y = head(c, r, Icon.Note, host.ctx.getString(R.string.notes), count, a)
+        if (lines.isEmpty()) { empty(c, r, y, R.string.notes_empty, a); y += rowH }
+        for (i in 0 until shown()) { item(c, r, y, lines[i], a, row = i); y += rowH }
+        chip(c, r, y + ui.s8, END, R.string.note_new, Icon.Plus, true, a, 0, 2)
+        chip(c, r, y + ui.s8, END + 1, R.string.see_all, Icon.Tasks, false, a, 1, 2)
+    }
+
+    override fun hit(id: Int) {
+        if (id == END) { add(); return }
+        all()
+        host.collapse()
     }
 }
 
@@ -201,49 +353,88 @@ class ShelfTab(host: Host, private val shelf: Shelf, private val pick: (ShelfIte
     override val priority = 10
     override val order = 7
 
+    private var from: List<ShelfItem> = emptyList()
+    private var lines: List<Line> = emptyList()
+    private var count = ""
+
+    private fun load() {
+        val list = shelf.all()
+        if (list === from) return
+        from = list
+        count = if (list.isEmpty()) "" else list.size.toString()
+        lines = list.take(3).map {
+            Line(it.text?.take(LONG)?.replace('\n', ' ') ?: it.name ?: "file", host.ctx.getString(if (it.isText) R.string.shelf_text else R.string.shelf_file))
+        }
+    }
+
+    private fun shown() = fits(lines.size, top + ui.s8 + ui.btnH)
+
     override fun panelHeight(w: Float): Float {
-        val n = shelf.all().size
-        return ui.dp(18f) + ui.s12 + (if (n == 0) ui.dp(36f) else minOf(3, n) * rowH) + ui.s8 + ui.btnH
+        load()
+        return top + (if (lines.isEmpty()) ui.dp(36f) else shown() * rowH) + ui.s8 + ui.btnH
     }
 
     override fun drawPanel(c: Canvas, r: RectF, a: Float) {
-        hits.clear()
-        val list = shelf.all()
-        var y = head(c, r, Icon.Shelf, host.ctx.getString(R.string.shelf), if (list.isNotEmpty()) list.size.toString() else null, a)
-        if (list.isEmpty()) { empty(c, r, y, host.ctx.getString(R.string.shelf_tab_empty), a); y += ui.dp(36f) }
-        for (it in list.take(3)) {
-            val title = if (it.isText) it.text!!.replace('\n', ' ') else it.name ?: "file"
-            item(c, r, y, title, host.ctx.getString(if (it.isText) R.string.shelf_text else R.string.shelf_file), a,
-                endIcon = if (it.isText) Icon.Copy else Icon.Open, onEnd = { pick(it) })
+        load()
+        taps.clear()
+        var y = head(c, r, Icon.Shelf, host.ctx.getString(R.string.shelf), count, a)
+        if (lines.isEmpty()) { empty(c, r, y, R.string.shelf_tab_empty, a); y += ui.dp(36f) }
+        for (i in 0 until shown()) {
+            item(c, r, y, lines[i], a, row = i, icon = if (from[i].isText) Icon.Copy else Icon.Open, act = i)
             y += rowH
         }
-        actions(c, r, y + ui.s8, listOf(Action(host.ctx.getString(R.string.see_all), false, Icon.Tasks) { all(); host.collapse() }), a)
+        chip(c, r, y + ui.s8, END, R.string.see_all, Icon.Tasks, false, a)
+    }
+
+    override fun hit(id: Int) {
+        if (id == END) { all(); host.collapse(); return }
+        from.getOrNull(id)?.let { pick(it) }
     }
 }
 
 // Agent sessions on the laptop
-class AgentsTab(host: Host, private val pc: io.github.odlaver.tepi.Pc) : TabScene(host) {
+class AgentsTab(host: Host, private val pc: Pc) : TabScene(host) {
     override val id = "agents"
     override val personal = true
     override val priority = 12
     override val order = 5
-    override fun tab() = pc.paired
 
-    override fun panelHeight(w: Float) = ui.dp(18f) + ui.s12 + maxOf(1, minOf(4, pc.runs.size)) * rowH
+    private var from: List<AgentRun>? = null
+    private var lines: List<Line> = emptyList()
 
-    override fun drawPanel(c: Canvas, r: RectF, a: Float) {
-        hits.clear()
-        var y = head(c, r, Icon.Laptop, pc.name.ifEmpty { host.ctx.getString(R.string.laptop) },
-            host.ctx.getString(if (pc.online) R.string.online else R.string.offline), a)
-        if (pc.runs.isEmpty()) { empty(c, r, y, host.ctx.getString(R.string.agents_idle), a); return }
-        for (s in pc.runs.take(4)) {
-            item(c, r, y, s.project, s.activity, a, host.ctx.getString(when (s.state) {
+    // Key check is slow: once per laptop
+    private var known = ""
+    override fun tab(): Boolean {
+        val at = pc.host
+        if (at != known && pc.paired) known = at
+        return at.isNotEmpty() && at == known
+    }
+
+    private fun load() {
+        val runs = pc.runs
+        if (runs === from) return
+        from = runs
+        lines = runs.take(4).map {
+            Line(it.project, it.activity, host.ctx.getString(when (it.state) {
                 "working" -> R.string.st_working
                 "waiting" -> R.string.st_waiting
                 "done" -> R.string.st_done
                 else -> R.string.st_ready
             }))
-            y += rowH
         }
+    }
+
+    override fun panelHeight(w: Float): Float {
+        load()
+        return top + max(1, fits(lines.size, top)) * rowH
+    }
+
+    override fun drawPanel(c: Canvas, r: RectF, a: Float) {
+        load()
+        taps.clear()
+        var y = head(c, r, Icon.Laptop, pc.name.ifEmpty { host.ctx.getString(R.string.laptop) },
+            host.ctx.getString(if (pc.online) R.string.online else R.string.offline), a)
+        if (lines.isEmpty()) { empty(c, r, y, R.string.agents_idle, a); return }
+        for (i in 0 until fits(lines.size, top)) { item(c, r, y, lines[i], a); y += rowH }
     }
 }

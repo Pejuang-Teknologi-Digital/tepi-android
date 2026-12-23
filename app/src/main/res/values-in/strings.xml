@@ -33,7 +33,7 @@
     <string name="app_info">Info aplikasi</string>
     <string name="perm_access">Aksesibilitas</string>
     <string name="perm_access_sub">Opsional. Island bisa disentuh di area status bar. Aplikasi bank menolak terbuka selama ini aktif, jadi Tepi mematikannya sendiri saat aplikasi bank dibuka.</string>
-    <string name="access_desc">Menaruh island Tepi di atas status bar supaya bisa disentuh. Tepi hanya tahu saat aplikasi bank dibuka, untuk mematikan dirinya. Tepi tidak membaca isi layar atau yang kamu ketik.</string>
+    <string name="access_desc">Menaruh island Tepi di atas status bar supaya bisa disentuh. Tepi tahu saat aplikasi bank dibuka, untuk mematikan dirinya. Kalau lirik di layar kunci menyala, Tepi juga tahu aplikasi mana yang terbuka di atas layar kunci. Tepi tidak membaca isi layar atau yang kamu ketik.</string>
     <string name="cd_music">Memutar %1$s oleh %2$s</string>
     <string name="reply">Balas</string>
     <string name="reply_to">Balas ke %1$s</string>
@@ -52,6 +52,7 @@
     <string name="status_blocked">Island berhenti: diblokir Autostart</string>
     <string name="autostart">Autostart</string>
     <string name="autostart_sub">%1$s menghentikan Tepi di latar kalau Autostart mati.</string>
+    <string name="autostart_off">Mati. %1$s menghentikan Tepi saat pembersihan dan tidak menyalakannya lagi.</string>
     <string name="autostart_blocked">Android menolak menjalankan Tepi. Autostart untuk Tepi masih mati.</string>
     <string name="open">Buka</string>
     <string name="battery">Batas baterai</string>
@@ -120,7 +121,7 @@
     <string name="share">Bagikan</string>
     <string name="reads_intro">Tepi tidak punya akun dan server. Data tetap di HP kecuali yang disebut di sini.</string>
     <string name="reads_listener">Membaca lagu yang diputar dan pesan masuk untuk ditampilkan di island. Tidak disimpan dan tidak dikirim.</string>
-    <string name="reads_access">Membuka satu jendela di atas status bar supaya island bisa disentuh. Hanya tahu saat aplikasi bank yang terdaftar dibuka, lalu mematikan dirinya. Tidak membaca isi layar.</string>
+    <string name="reads_access">Membuka satu jendela di atas status bar supaya island bisa disentuh, dan satu lagi untuk lirik di layar kunci kalau itu menyala. Tahu saat aplikasi bank yang terdaftar dibuka, lalu mematikan dirinya. Selama lirik tampil di layar kunci, tahu nama aplikasi yang terbuka di atasnya. Tidak membaca isi layar.</string>
     <string name="reads_overlay">Menggambar island di atas aplikasi lain.</string>
     <string name="reads_lyrics">Mengirim judul dan artis lagu ke LRCLIB, lalu NetEase. Lirik disimpan di HP.</string>
     <string name="reads_shelf">Menyimpan salinan yang kamu bagikan ke Tepi, di penyimpanan aplikasi. Terhapus bersama aplikasi.</string>
@@ -283,7 +284,9 @@
     <string name="agent_asks">%1$s minta %2$s</string>
     <string name="allow">Izinkan</string>
     <string name="deny">Tolak</string>
-    <string name="allow_on_pc">Terlalu panjang; jawab di laptop</string>
+    <string name="request_read">Baca semua</string>
+    <string name="request_cut">Permintaannya lebih dari 1.500 karakter. Sisanya ada di laptop, jadi hanya laptop yang bisa mengizinkan.</string>
+    <string name="request_gone">Permintaan ini sudah dijawab atau kedaluwarsa.</string>
     <string name="allow_title">Izinkan di laptop</string>
     <string name="agents_n">Agen · %1$d</string>
     <string name="offline">terputus</string>
@@ -310,6 +313,8 @@
     <string name="apps_row_sub">Pilih notifikasi aplikasi mana yang dibaca Tepi</string>
     <string name="apps_recent">Pernah mengirim notifikasi</string>
     <string name="apps_all">Aplikasi lain</string>
+    <string name="apps_loading">Memuat daftar aplikasi</string>
+    <string name="apps_none">Tidak ada aplikasi bernama “%1$s”</string>
     <string name="search">Cari</string>
     <string name="tab_agenda">Agenda</string>
     <string name="agenda_empty">Belum ada kelas atau tugas.</string>
@@ -335,8 +340,8 @@
     <string name="lockscreen">Tampil di layar kunci</string>
     <string name="lockscreen_sub">Hanya musik, timer, dan ibadah. Catatan, rak, agenda, dan isi pesan tetap tersembunyi sampai HP dibuka.</string>
     <string name="bank_mode">Mode bank</string>
-    <string name="bank_stepped">Tepi mematikan aksesibilitas supaya %1$s bisa dibuka. Nyalakan lagi dari Tepi setelah selesai.</string>
-    <string name="bank_stepped_any">Aksesibilitas mati, aplikasi bank bisa dibuka. Nyalakan lagi dari Tepi setelah selesai.</string>
+    <string name="bank_stepped">Tepi mematikan aksesibilitas supaya %1$s bisa dibuka. Nyalakan lagi nanti.</string>
+    <string name="bank_stepped_any">Tepi mematikan aksesibilitas supaya aplikasi bank bisa dibuka. Nyalakan lagi nanti.</string>
     <string name="perm_access_on">Membuka aplikasi bank akan mematikan ini. Untuk aplikasi lain, tahan island lalu pilih Mode bank.</string>
     <string name="perm_access_paused">Mati karena aplikasi bank. Nyalakan lagi setelah selesai.</string>
     <string name="banner_owner">Pop-up pesan</string>

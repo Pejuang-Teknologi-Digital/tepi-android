@@ -1,60 +1,126 @@
 package io.github.odlaver.tepi
 
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.drawable.BitmapDrawable
+import android.graphics.drawable.GradientDrawable
 import android.text.Editable
 import android.text.TextWatcher
+import android.view.View
 import android.widget.LinearLayout
+import android.widget.TextView
 
 // Which apps' notifications Tepi may read
 class Apps : Page() {
+    private class App(val pkg: String, val name: String) {
+        var row: View? = null
+        var line: View? = null
+        var tile: View? = null
+        var art: BitmapDrawable? = null
+    }
+
+    private class Part(val head: View, val box: LinearLayout, val apps: List<App>)
+
     private var query = ""
-    private var list: LinearLayout? = null
+    private var ready = false
+    private val parts = ArrayList<Part>()
+    private lateinit var state: TextView
 
     override fun build() {
         header(getString(R.string.apps))
         note(getString(R.string.apps_sub))
         val search = field(getString(R.string.search), value = query)
         search.addTextChangedListener(object : TextWatcher {
-            override fun afterTextChanged(s: Editable?) { query = s.toString(); fill() }
+            override fun afterTextChanged(s: Editable?) { query = s.toString().trim(); sift() }
             override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
             override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
         })
         col.addView(search, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dpi(12f) })
-        list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        col.addView(list)
-        fill()
+        state = text(getString(R.string.apps_loading), 13f, sub).apply {
+            setPadding(dpi(4f), dpi(20f), dpi(4f), 0)
+            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+        }
+        col.addView(state)
+        work({ names() }) { lay(it) }
     }
 
-    private fun fill() {
-        val box = list ?: return
-        box.removeAllViews()
+    private fun names(): List<App> {
         val pm = packageManager
+        return pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
+            .distinctBy { it.activityInfo.packageName }
+            .filter { it.activityInfo.packageName != packageName }
+            .map { App(it.activityInfo.packageName, it.loadLabel(pm).toString()) }
+            .sortedBy { it.name.lowercase() }
+    }
+
+    private fun lay(all: List<App>) {
         val seen = AppFilter.seen(prefs)
-        val apps = pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
-            .map { it.activityInfo.packageName to it.loadLabel(pm).toString() }
-            .filter { it.first != packageName }
-            .distinctBy { it.first }
-            .filter { query.isBlank() || it.second.contains(query, true) }
-            .sortedBy { it.second.lowercase() }
-        val (recent, rest) = apps.partition { it.first in seen }
-        for ((title, group) in listOf(R.string.apps_recent to recent, R.string.apps_all to rest)) {
-            if (group.isEmpty()) continue
-            box.addView(text(getString(title), 12f, sub).apply { setPadding(dpi(4f), dpi(20f), 0, dpi(6f)) })
-            val g = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                background = android.graphics.drawable.GradientDrawable().apply { setColor(fill); cornerRadius = dp(14f) }
-            }
-            box.addView(g)
-            for ((pkg, label) in group) {
-                val sw = toggle(g, label, null, AppFilter.allowed(prefs, pkg)) { AppFilter.set(prefs, pkg, it) }
-                try {
-                    val icon = pm.getApplicationIcon(pkg)
-                    icon.setBounds(0, 0, dpi(30f), dpi(30f))
-                    sw.setCompoundDrawablesRelative(icon, null, null, null)
-                    sw.compoundDrawablePadding = dpi(12f)
-                } catch (_: Exception) { }
-            }
+        val (recent, rest) = all.partition { it.pkg in seen }
+        for ((title, apps) in listOf(R.string.apps_recent to recent, R.string.apps_all to rest)) {
+            if (apps.isEmpty()) continue
+            label(getString(title))
+            parts.add(Part(col.getChildAt(col.childCount - 1), group(), apps))
         }
+        grow(parts.flatMap { p -> p.apps.map { p to it } }.iterator())
+        Thread { draw(recent + rest) }.start()
+    }
+
+    // A few rows per frame
+    private fun grow(left: Iterator<Pair<Part, App>>) {
+        if (isDestroyed) return
+        var n = 0
+        while (left.hasNext() && n++ < 10) left.next().let { (p, a) -> add(p.box, a) }
+        ready = !left.hasNext()
+        sift()
+        if (!ready) col.postOnAnimation { grow(left) }
+    }
+
+    private fun add(g: LinearLayout, a: App) {
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val tile = View(this).apply { background = a.art ?: GradientDrawable().apply { setColor(fill); cornerRadius = dp(8f) } }
+        toggle(box, a.name, null, AppFilter.allowed(prefs, a.pkg), lead = tile) { AppFilter.set(prefs, a.pkg, it); Listener.instance?.recount() }
+        a.line = hair().also { box.addView(it, 0) }
+        a.tile = tile
+        a.row = box
+        g.addView(box)
+    }
+
+    // Small copies; full launcher icons take megabytes
+    private fun draw(all: List<App>) {
+        val px = dpi(30f)
+        for (a in all) {
+            if (isDestroyed) return
+            val art = try {
+                val icon = packageManager.getApplicationIcon(a.pkg)
+                val b = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
+                icon.setBounds(0, 0, px, px)
+                icon.draw(Canvas(b))
+                BitmapDrawable(resources, b)
+            } catch (_: Exception) { continue }
+            runOnUiThread { a.art = art; a.tile?.background = art }
+        }
+    }
+
+    // Search hides rows, never rebuilds them
+    private fun sift() {
+        var any = false
+        for (p in parts) {
+            var first = true
+            for (a in p.apps) {
+                val row = a.row ?: continue
+                val hit = query.isEmpty() || a.name.contains(query, true)
+                row.visibility = if (hit) View.VISIBLE else View.GONE
+                if (!hit) continue
+                a.line?.visibility = if (first) View.GONE else View.VISIBLE
+                first = false
+            }
+            p.head.visibility = if (first) View.GONE else View.VISIBLE
+            p.box.visibility = p.head.visibility
+            any = any || !first
+        }
+        state.visibility = if (any) View.GONE else View.VISIBLE
+        state.text = if (ready) getString(R.string.apps_none, query) else getString(R.string.apps_loading)
     }
 }
 

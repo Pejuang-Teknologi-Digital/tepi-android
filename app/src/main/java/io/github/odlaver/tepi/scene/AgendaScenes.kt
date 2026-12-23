@@ -5,16 +5,20 @@ import android.graphics.Canvas
 import android.graphics.RectF
 import android.net.Uri
 import io.github.odlaver.tepi.Agenda
+import io.github.odlaver.tepi.ClassSlot
 import io.github.odlaver.tepi.Icon
+import io.github.odlaver.tepi.Pace
 import io.github.odlaver.tepi.R
+import io.github.odlaver.tepi.Task
 import java.text.DateFormat
 import java.util.Calendar
 import java.util.Date
-
-private val hm = DateFormat.getTimeInstance(DateFormat.SHORT)
+import kotlin.math.max
+import kotlin.math.min
 
 // "in 25 min", "Tomorrow 08:00", "Mon 13:00"
 fun whenText(host: Host, at: Long, dateOnly: Boolean = false): String {
+    val hm = DateFormat.getTimeInstance(DateFormat.SHORT)
     val now = System.currentTimeMillis()
     val mins = (at - now) / 60_000L
     val c = Calendar.getInstance().apply { timeInMillis = at }
@@ -32,19 +36,40 @@ fun whenText(host: Host, at: Long, dateOnly: Boolean = false): String {
 }
 
 class ClassRow(private val host: Host, private val agenda: Agenda) : HomeRow {
-    override fun visible() = agenda.nextClass() != null
+    private var slots: List<ClassSlot> = emptyList()
+    private var minute = -1L
+    private var next: ClassSlot? = null
+    private var label = ""
+    private var value = ""
+    private var due = ""
+
+    // Texts hold for a minute
+    private fun load(): ClassSlot? {
+        val m = System.currentTimeMillis() / 60_000L
+        if (agenda.slots === slots && m == minute) return next
+        slots = agenda.slots
+        minute = m
+        val s = agenda.nextClass()
+        next = s
+        if (s == null) return null
+        label = host.ctx.getString(if (s.exam) R.string.next_exam else R.string.next_class)
+        value = s.title + if (s.room.isNotEmpty()) " · ${s.room}" else if (s.online) " · Online" else ""
+        due = whenText(host, s.start)
+        return s
+    }
+
+    override fun personal() = true
+    override fun visible() = load() != null
     override fun height(w: Float) = host.ui.dp(38f)
     override fun draw(c: Canvas, r: RectF, a: Float) {
         val ui = host.ui
-        val s = agenda.nextClass() ?: return
-        val label = host.ctx.getString(if (s.exam) R.string.next_exam else R.string.next_class)
+        load() ?: return
         ui.text(c, label, ui.body, r.left, r.top + ui.dp(12f), r.width() - ui.dp(90f), a)
-        ui.textEnd(c, whenText(host, s.start), ui.body, r.right, r.top + ui.dp(12f), a)
-        val room = if (s.room.isNotEmpty()) " · ${s.room}" else if (s.online) " · Online" else ""
-        ui.text(c, s.title + room, ui.label, r.left, r.top + ui.dp(30f), r.width(), a)
+        ui.textEnd(c, due, ui.body, r.right, r.top + ui.dp(12f), a)
+        ui.text(c, value, ui.label, r.left, r.top + ui.dp(30f), r.width(), a)
     }
     override fun tap(x: Float, y: Float): Boolean {
-        val s = agenda.nextClass() ?: return false
+        val s = load() ?: return false
         val url = s.url ?: if (s.source == "kulia") "https://kulia.live/jadwal" else return false
         host.open(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
         host.collapse()
@@ -52,18 +77,42 @@ class ClassRow(private val host: Host, private val agenda: Agenda) : HomeRow {
     }
 }
 
+// Tasks with due texts, kept a minute
+private class Dues(private val host: Host, private val agenda: Agenda, private val most: Int) {
+    private var minute = -1L
+    var tasks: List<Task> = emptyList()
+        private set
+    var head = ""
+        private set
+    val ends = ArrayList<String>()
+
+    fun load(): List<Task> {
+        val m = System.currentTimeMillis() / 60_000L
+        if (agenda.tasks === tasks && m == minute) return tasks
+        tasks = agenda.tasks
+        minute = m
+        head = host.ctx.getString(R.string.tasks_n, tasks.size)
+        ends.clear()
+        for (t in tasks.take(most)) ends.add(whenText(host, t.deadline, t.dateOnly))
+        return tasks
+    }
+}
+
 class TaskRow(private val host: Host, private val agenda: Agenda, private val scene: Scene) : HomeRow {
+    private val dues = Dues(host, agenda, 3)
+
+    override val spare get() = 1
     override fun personal() = true
     override fun visible() = agenda.tasks.isNotEmpty()
-    override fun height(w: Float) = host.ui.dp(12f) + host.ui.dp(4f) + host.ui.dp(18f) * minOf(3, agenda.tasks.size)
+    override fun height(w: Float) = host.ui.dp(12f) + host.ui.dp(4f) + host.ui.dp(18f) * min(3, agenda.tasks.size)
     override fun draw(c: Canvas, r: RectF, a: Float) {
         val ui = host.ui
-        ui.text(c, host.ctx.getString(R.string.tasks_n, agenda.tasks.size), ui.body, r.left, r.top + ui.dp(12f), r.width(), a)
+        val tasks = dues.load()
+        ui.text(c, dues.head, ui.body, r.left, r.top + ui.dp(12f), r.width(), a)
         var y = r.top + ui.dp(16f)
-        for (t in agenda.tasks.take(3)) {
-            val due = whenText(host, t.deadline, t.dateOnly)
-            ui.text(c, t.title, ui.label, r.left, y + ui.dp(14f), r.width() - ui.dp(96f), a)
-            ui.textEnd(c, due, ui.body, r.right, y + ui.dp(14f), a)
+        for (i in dues.ends.indices) {
+            ui.text(c, tasks[i].title, ui.label, r.left, y + ui.dp(14f), r.width() - ui.dp(96f), a)
+            ui.textEnd(c, dues.ends[i], ui.body, r.right, y + ui.dp(14f), a)
             y += ui.dp(18f)
         }
     }
@@ -73,41 +122,60 @@ class TaskRow(private val host: Host, private val agenda: Agenda, private val sc
 // Task list with done and open
 class TasksScene(host: Host, private val agenda: Agenda) : Scene(host) {
     override val id = "tasks"
-    private val hits = ArrayList<Pair<RectF, () -> Unit>>()
-    private val row get() = ui.dp(44f)
+    private val taps = Taps()
+    private val tmp = RectF()
+    private val dues = Dues(host, agenda, 6)
+    private val top get() = ui.dp(18f) + ui.s8
 
     override fun live() = false
     override fun keepOpen() = true
     override fun tab() = false
+    override val personal = true
     override val priority = 20
+    override fun pace(panel: Boolean) = if (panel) Pace.Minute else Pace.Still
     override fun drawCompact(c: Canvas, left: RectF, right: RectF, a: Float) {}
 
-    override fun panelHeight(w: Float) = ui.dp(18f) + ui.s8 + maxOf(1, minOf(6, agenda.tasks.size)) * row
+    private fun shown() = min(dues.ends.size, max(1, ((host.room - top) / ui.tap).toInt()))
+
+    override fun panelHeight(w: Float): Float {
+        dues.load()
+        return top + max(1, shown()) * ui.tap
+    }
 
     override fun drawPanel(c: Canvas, r: RectF, a: Float) {
-        hits.clear()
-        ui.text(c, host.ctx.getString(R.string.tasks_n, agenda.tasks.size), ui.label, r.left, ui.baseline(ui.label, r.top + ui.dp(9f)), r.width(), a)
-        var y = r.top + ui.dp(18f) + ui.s8
-        if (agenda.tasks.isEmpty()) { ui.text(c, host.ctx.getString(R.string.tasks_empty), ui.body, r.left, y + ui.dp(18f), r.width(), a); return }
-        for (t in agenda.tasks.take(6)) {
-            val box = RectF(r.left, y, r.left + ui.dp(32f), y + ui.dp(32f))
-            if (!t.readOnly) {
-                ui.fill(c, box, ui.dp(16f), ui.fill, a)
-                ui.icon(c, Icon.Check, box.centerX(), box.centerY(), ui.dp(16f), ui.sub, a)
-                hits.add(RectF(box) to { agenda.done(t) { host.refresh() } })
-            } else ui.icon(c, Icon.Book, box.centerX(), box.centerY(), ui.dp(16f), ui.faint, a)
-            val tx = box.right + ui.s12
+        val tasks = dues.load()
+        taps.clear()
+        ui.text(c, dues.head, ui.label, r.left, ui.baseline(ui.label, r.top + ui.dp(9f)), r.width(), a)
+        var y = r.top + top
+        if (tasks.isEmpty()) { ui.text(c, host.ctx.getString(R.string.tasks_empty), ui.body, r.left, y + ui.dp(18f), r.width(), a); return }
+        for (i in 0 until shown()) {
+            val t = tasks[i]
+            val tx = r.left + ui.dp(32f) + ui.s12
+            if (t.readOnly) ui.icon(c, Icon.Book, r.left + ui.s16, y + ui.s16, ui.dp(16f), ui.faint, a)
+            else {
+                tmp.set(taps.add(DONE + i, r.left, y, r.left + ui.dp(32f), y + ui.dp(32f)))
+                ui.fill(c, tmp, ui.dp(16f), ui.fill, a)
+                ui.icon(c, Icon.Check, tmp.centerX(), tmp.centerY(), ui.dp(16f), ui.sub, a)
+            }
             ui.text(c, t.title, ui.label, tx, y + ui.dp(14f), r.right - tx - ui.dp(90f), a)
             ui.text(c, t.course, ui.body, tx, y + ui.dp(30f), r.right - tx - ui.dp(90f), a)
-            ui.textEnd(c, whenText(host, t.deadline, t.dateOnly), ui.body, r.right, y + ui.dp(14f), a)
-            val link = t.url
-            if (link != null) hits.add(RectF(tx, y, r.right, y + row - ui.s4) to { host.open(Intent(Intent.ACTION_VIEW, Uri.parse(link))); host.collapse() })
-            y += row
+            ui.textEnd(c, dues.ends[i], ui.body, r.right, y + ui.dp(14f), a)
+            if (t.url != null) taps.add(i, tx, y, r.right, y + ui.tap)
+            y += ui.tap
         }
     }
 
     override fun tap(x: Float, y: Float): Boolean {
-        for ((r, act) in hits) if (r.contains(x, y)) { host.haptic(); act(); return true }
-        return false
+        val id = taps.at(ui, x, y)
+        val t = dues.tasks.getOrNull(id % DONE) ?: return false
+        host.haptic()
+        if (id >= DONE) { agenda.done(t) { host.refresh() }; return true }
+        t.url?.let { host.open(Intent(Intent.ACTION_VIEW, Uri.parse(it))) }
+        host.collapse()
+        return true
+    }
+
+    private companion object {
+        const val DONE = 100
     }
 }

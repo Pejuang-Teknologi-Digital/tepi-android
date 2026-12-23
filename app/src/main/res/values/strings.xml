@@ -34,7 +34,7 @@
     <string name="app_info">App info</string>
     <string name="perm_access">Accessibility</string>
     <string name="perm_access_sub">Optional. Lets you tap the island where it overlaps the status bar. Banking apps refuse to open while it\’s on, so Tepi turns it off when one opens.</string>
-    <string name="access_desc">Puts the Tepi island above the status bar so it can be tapped. Tepi only notices when a banking app opens, to switch itself off. It does not read screen content or what you type.</string>
+    <string name="access_desc">Puts the Tepi island above the status bar so it can be tapped. Tepi notices when a banking app opens, to switch itself off. While lyrics on the lock screen are on, Tepi also notices which app opens over the lock screen. It does not read screen content or what you type.</string>
     <string name="cd_music">Playing %1$s by %2$s</string>
     <string name="reply">Reply</string>
     <string name="reply_to">Reply to %1$s</string>
@@ -54,6 +54,7 @@
     <string name="status_blocked">Island stopped: blocked by Autostart</string>
     <string name="autostart">Autostart</string>
     <string name="autostart_sub">%1$s stops Tepi in the background unless Autostart is on.</string>
+    <string name="autostart_off">Off. %1$s stops Tepi during cleanups and does not start it again.</string>
     <string name="autostart_blocked">Android refused to start Tepi. Autostart for Tepi is still off.</string>
     <string name="open">Open</string>
     <string name="battery">Battery limits</string>
@@ -123,7 +124,7 @@
     <string name="share">Share</string>
     <string name="reads_intro">Tepi has no account and no server. Data stays on the phone except where listed.</string>
     <string name="reads_listener">Reads what is playing and incoming messages to show them on the island. Nothing is stored or sent.</string>
-    <string name="reads_access">Opens one window above the status bar so the island can be tapped. Hears only when a listed banking app opens, then switches itself off. Reads no screen content.</string>
+    <string name="reads_access">Opens one window above the status bar so the island can be tapped, and one more for lyrics on the lock screen while those are on. Notices when a listed banking app opens, then switches itself off. While lyrics are on the lock screen, notices the name of an app that opens over it. Reads no screen content.</string>
     <string name="reads_overlay">Draws the island over other apps.</string>
     <string name="reads_lyrics">Sends the song title and artist to LRCLIB, then NetEase. Lyrics are cached on the phone.</string>
     <string name="reads_shelf">Keeps a copy of what you share to Tepi, in app storage. Deleted with the app.</string>
@@ -286,7 +287,9 @@
     <string name="agent_asks">%1$s wants %2$s</string>
     <string name="allow">Allow</string>
     <string name="deny">Deny</string>
-    <string name="allow_on_pc">Too long; answer on the laptop</string>
+    <string name="request_read">Read it all</string>
+    <string name="request_cut">The request is longer than 1,500 characters. The rest is on the laptop, so only the laptop can allow it.</string>
+    <string name="request_gone">This request has been answered or has expired.</string>
     <string name="allow_title">Allow on the laptop</string>
     <string name="agents_n">Agents · %1$d</string>
     <string name="offline">offline</string>
@@ -313,6 +316,8 @@
     <string name="apps_row_sub">Choose whose notifications Tepi reads</string>
     <string name="apps_recent">Sent notifications recently</string>
     <string name="apps_all">Other apps</string>
+    <string name="apps_loading">Loading apps</string>
+    <string name="apps_none">No app is called “%1$s”</string>
     <string name="search">Search</string>
     <string name="tab_agenda">Agenda</string>
     <string name="agenda_empty">No classes or tasks yet.</string>
@@ -338,8 +343,8 @@
     <string name="lockscreen">Show on the lock screen</string>
     <string name="lockscreen_sub">Music, timer, and prayer only. Notes, shelf, agenda, and message text stay hidden until unlocked.</string>
     <string name="bank_mode">Bank mode</string>
-    <string name="bank_stepped">Tepi turned accessibility off so %1$s can open. Turn it on again from Tepi when you\’re done.</string>
-    <string name="bank_stepped_any">Accessibility is off, banking apps can open. Turn it on again from Tepi when you\’re done.</string>
+    <string name="bank_stepped">Tepi turned accessibility off so %1$s can open. Turn it back on later.</string>
+    <string name="bank_stepped_any">Tepi turned accessibility off so banking apps can open. Turn it back on later.</string>
     <string name="perm_access_on">Opening a banking app turns this off. Hold the island and pick Bank mode for other apps.</string>
     <string name="perm_access_paused">Off for a banking app. Turn it on again when you\’re done.</string>
     <string name="banner_owner">Message pop-ups</string>

@@ -3,15 +3,22 @@ package io.github.odlaver.tepi
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import java.util.concurrent.Executors
 
 // Classes and tasks from every source, refreshed in the background
-class Agenda(context: Context, private val prefs: Prefs, private val changed: () -> Unit, private val classSoon: (ClassSlot) -> Unit) {
+class Agenda(private val context: Context, private val prefs: Prefs, private val changed: () -> Unit, private val classSoon: (ClassSlot) -> Unit) {
     val vault = Vault(context)
     val kulia = Kulia(vault)
     private val worker = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
-    private val warned = HashSet<String>()
+    // Kept across restarts: one alert per class
+    private val warned = HashSet<String>(prefs.sp.getStringSet("class.told", null).orEmpty())
+    // Last good classes by source
+    private val kept = HashMap<String, List<ClassSlot>>()
+    private var on = false
+    private var asked = 0L
+    private var classAt = 0L
 
     @Volatile var slots: List<ClassSlot> = emptyList()
         private set
@@ -20,44 +27,93 @@ class Agenda(context: Context, private val prefs: Prefs, private val changed: ()
     @Volatile var error: Int? = null
         private set
 
-    private val loop = object : Runnable {
-        override fun run() {
-            refresh()
-            main.postDelayed(this, if (error != null) 120_000L else if (Power.low(prefs)) 1_200_000L else 600_000L)
-        }
-    }
+    private val loop = Runnable { refresh() }
 
+    // Only while the screen is lit
     private val minute = object : Runnable {
         override fun run() {
             soon()
-            main.postDelayed(this, 60_000L)
+            if (on && Power.screenOn) main.postDelayed(this, 60_000L)
         }
     }
 
-    fun start() { main.removeCallbacks(loop); main.removeCallbacks(minute); main.post(loop); main.postDelayed(minute, 5000) }
-    fun stop() { main.removeCallbacks(loop); main.removeCallbacks(minute) }
+    fun start() {
+        on = true
+        if (Power.screenOn) { wake(); return }
+        // Dark: one fetch arms the class alarm
+        sleep()
+        soon()
+        if (left() == 0L) refresh()
+    }
+
+    fun stop() {
+        on = false
+        sleep()
+        // Alarms outlive the service, not the switch
+        if (!prefs.enabled) arm(0)
+    }
+
+    // Screen lit: fetch if stale, then repeat
+    fun wake() {
+        if (!on) return
+        main.removeCallbacks(minute)
+        main.post(minute)
+        again()
+    }
+
+    // Screen dark: only the alarm runs
+    fun sleep() { main.removeCallbacks(loop); main.removeCallbacks(minute) }
+
+    // From an alarm, before the wakelock drops
+    fun now() {
+        soon()
+        // Last fetch failed, nothing known: ask again
+        if (on && error != null && slots.isEmpty()) refresh()
+    }
+
+    private fun again() {
+        main.removeCallbacks(loop)
+        if (on && Power.screenOn) main.postDelayed(loop, left())
+    }
+
+    // Until the data counts as stale
+    private fun left(): Long {
+        val gap = if (error != null) 120_000L else if (Power.low(prefs)) 1_200_000L else 600_000L
+        return if (asked == 0L) 0L else (asked + gap - SystemClock.elapsedRealtime()).coerceAtLeast(0)
+    }
 
     val todoistToken get() = vault.get("todoist")
     val notionToken get() = vault.get("notion")
     val icsUrls get() = vault.get("ics")?.split('\n')?.filter { it.isNotBlank() }.orEmpty()
-    val any get() = kulia.signedIn || todoistToken != null || (notionToken != null && prefs.str("notion.source", "").isNotEmpty()) || icsUrls.isNotEmpty()
+    val any get() = kulia.signedIn || vault.has("todoist") || (vault.has("notion") && prefs.str("notion.source", "").isNotEmpty()) || vault.has("ics")
 
     fun refresh() {
+        asked = SystemClock.elapsedRealtime()
+        main.removeCallbacks(loop)
         worker.execute {
             val s = ArrayList<ClassSlot>()
             val t = ArrayList<Task>()
             var err: Int? = null
+            // Offline keeps the last good classes
+            fun classes(source: String, got: List<ClassSlot>?) {
+                if (got != null) kept[source] = got
+                s.addAll(kept[source].orEmpty())
+            }
             if (kulia.signedIn) {
                 val (sch, e1) = kulia.schedule()
-                sch?.let { s.addAll(it) }
+                classes("kulia", sch)
                 val (feed, e2) = kulia.feed()
                 feed?.let { t.addAll(it) }
                 err = e1 ?: e2
-            }
+            } else kept.remove("kulia")
             todoistToken?.let { tok -> Todoist(tok).tasks()?.let { t.addAll(it) } ?: run { err = err ?: R.string.src_failed } }
             val ns = prefs.str("notion.source", "")
             if (ns.isNotEmpty()) notionToken?.let { tok -> Notion(tok).tasks(ns)?.let { t.addAll(it) } ?: run { err = err ?: R.string.src_failed } }
-            for (u in icsUrls) Ical.fetch(u)?.let { (ev, td) -> s.addAll(ev); t.addAll(td) } ?: run { err = err ?: R.string.src_failed }
+            for (u in icsUrls) {
+                val got = Ical.fetch(u)
+                classes(u, got?.first)
+                if (got != null) t.addAll(got.second) else err = err ?: R.string.src_failed
+            }
             val now = System.currentTimeMillis()
             val slotsOut = s.filter { it.end >= now }.sortedBy { it.start }
             val tasksOut = t.filter { it.deadline > now - 14 * 86_400_000L }.sortedBy { it.deadline }
@@ -66,6 +122,8 @@ class Agenda(context: Context, private val prefs: Prefs, private val changed: ()
                 tasks = tasksOut
                 error = err
                 changed()
+                soon()
+                again()
             }
         }
     }
@@ -92,12 +150,26 @@ class Agenda(context: Context, private val prefs: Prefs, private val changed: ()
 
     // Class in 15 minutes: one alert each
     private fun soon() {
-        if (!prefs.bool("class.remind", true)) return
+        if (!on || !prefs.bool("class.remind", true)) return
         val now = System.currentTimeMillis()
-        for (s in slots) {
-            if (s.cancelled) continue
-            val key = "${s.title}@${s.start}"
-            if (s.start - now in 0..15 * 60_000L && warned.add(key)) classSoon(s)
+        val ahead = slots.filter { !it.cancelled && it.start >= now }
+        for (s in ahead) {
+            if (s.start - now > EARLY || !warned.add("${s.start}@${s.title}")) continue
+            warned.removeAll { (it.substringBefore('@').toLongOrNull() ?: 0L) < now }
+            prefs.sp.edit().putStringSet("class.told", warned).apply()
+            classSoon(s)
         }
+        // None known: an older alarm stays
+        ahead.map { it.start - EARLY }.filter { it > now }.minOrNull()?.let { arm(it) }
+    }
+
+    private fun arm(at: Long) {
+        if (at > 0 && at == classAt) return
+        classAt = at
+        Wake.set(context, Wake.CLASS, at)
+    }
+
+    private companion object {
+        const val EARLY = 15 * 60_000L
     }
 }

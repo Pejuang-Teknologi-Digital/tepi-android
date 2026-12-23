@@ -11,7 +11,8 @@ import android.graphics.drawable.Drawable
 enum class Icon {
     Play, Pause, Next, Prev, Stop, Plus, Check, Close, Timer, Note, Gear, Home, Hide, Copy, Share, Open, Reply,
     Flag, Music, Lyrics, Bell, Moon, Drop, Eye, Stretch, Bolt, Phone, Headphones, Download, Nav, Camera, Shield,
-    Book, Tasks, Shelf, Info, Code, User, Battery, Layers, Hand, Power, Chat, Link, Pin, Trash, Laptop, Globe, Coffee, Chevron, Spark
+    Book, Tasks, Shelf, Info, Code, User, Battery, Layers, Hand, Power, Chat, Link, Pin, Trash, Laptop, Globe, Coffee, Chevron, Spark,
+    Search, Lock, Palette, Target, Calendar, Tabs, Key, Torch, Volume, Image, Video, File, Send, Inbox, Up, Down, Scan, Star, Sliders, Phone2, Bulb
 }
 
 // Line icons on a 24-unit grid, drawn with the Ink stroke
@@ -104,6 +105,27 @@ object Icons {
             Icon.Globe -> { c.drawCircle(12f, 12f, 8.5f, p); ln(c, 3.5f, 12f, 20.5f, 12f); r.set(8f, 3.5f, 16f, 20.5f); c.drawOval(r, p) }
             Icon.Coffee -> { poly(c, 4f, 9f, 16f, 9f, 15f, 19f, 5f, 19f, close = true); path.reset(); path.moveTo(16f, 11f); path.quadTo(20.5f, 11f, 20.5f, 13.5f); path.quadTo(20.5f, 16f, 15.5f, 16f); c.drawPath(path, p); ln(c, 8f, 3.5f, 8f, 6f); ln(c, 12f, 3.5f, 12f, 6f) }
             Icon.Chevron -> poly(c, 9f, 5f, 16f, 12f, 9f, 19f)
+            Icon.Search -> { c.drawCircle(10.5f, 10.5f, 6.5f, p); ln(c, 15.5f, 15.5f, 20.5f, 20.5f) }
+            Icon.Lock -> { rr(c, 5f, 10.5f, 19f, 20.5f, 2.5f); path.reset(); path.moveTo(8f, 10.5f); path.lineTo(8f, 8f); path.quadTo(8f, 3.5f, 12f, 3.5f); path.quadTo(16f, 3.5f, 16f, 8f); path.lineTo(16f, 10.5f); c.drawPath(path, p); ln(c, 12f, 14.5f, 12f, 16.5f) }
+            Icon.Palette -> { path.reset(); path.moveTo(12f, 3.5f); path.cubicTo(5f, 3.5f, 3.5f, 9f, 3.5f, 12f); path.cubicTo(3.5f, 17f, 7.5f, 20.5f, 11.5f, 20.5f); path.cubicTo(14f, 20.5f, 13.5f, 18.5f, 13f, 17.5f); path.cubicTo(12.5f, 16f, 13.5f, 15f, 15f, 15f); path.lineTo(17f, 15f); path.cubicTo(19.5f, 15f, 20.5f, 13.5f, 20.5f, 11.5f); path.cubicTo(20.5f, 7f, 16.5f, 3.5f, 12f, 3.5f); c.drawPath(path, p); fill(); c.drawCircle(8f, 11f, 1.3f, p); c.drawCircle(11.5f, 7.8f, 1.3f, p); c.drawCircle(15.8f, 9.5f, 1.3f, p) }
+            Icon.Target -> { c.drawCircle(12f, 12f, 6.5f, p); ln(c, 12f, 2.5f, 12f, 7f); ln(c, 12f, 17f, 12f, 21.5f); ln(c, 2.5f, 12f, 7f, 12f); ln(c, 17f, 12f, 21.5f, 12f) }
+            Icon.Calendar -> { rr(c, 4f, 5.5f, 20f, 20f, 2.5f); ln(c, 4f, 10f, 20f, 10f); ln(c, 8.5f, 3f, 8.5f, 7f); ln(c, 15.5f, 3f, 15.5f, 7f); fill(); c.drawCircle(12f, 15f, 1.6f, p) }
+            Icon.Tabs -> { rr(c, 3f, 7f, 21f, 17f, 5f); fill(); c.drawCircle(8f, 12f, 1.7f, p); c.drawCircle(12f, 12f, 1.1f, p); c.drawCircle(16f, 12f, 1.1f, p) }
+            Icon.Key -> { c.drawCircle(8f, 15.5f, 4f, p); ln(c, 11f, 12.5f, 19.5f, 4f); ln(c, 16f, 7.5f, 19f, 10.5f) }
+            Icon.Torch -> { poly(c, 7f, 3.5f, 17f, 3.5f, 17f, 7f, 14.5f, 10.5f, 14.5f, 20.5f, 9.5f, 20.5f, 9.5f, 10.5f, 7f, 7f, close = true); ln(c, 12f, 13f, 12f, 15f) }
+            Icon.Volume -> { poly(c, 4f, 9.5f, 7.5f, 9.5f, 12f, 5.5f, 12f, 18.5f, 7.5f, 14.5f, 4f, 14.5f, close = true); r.set(9f, 8f, 17f, 16f); c.drawArc(r, -45f, 90f, false, p); r.set(6f, 5f, 20f, 19f); c.drawArc(r, -42f, 84f, false, p) }
+            Icon.Image -> { rr(c, 3.5f, 4.5f, 20.5f, 19.5f, 2.5f); poly(c, 3.5f, 16.5f, 9f, 11.5f, 13f, 15.5f, 15.5f, 13f, 20.5f, 17.5f); fill(); c.drawCircle(15.5f, 9f, 1.5f, p) }
+            Icon.Video -> { rr(c, 3f, 6f, 15.5f, 18f, 2.5f); poly(c, 15.5f, 11f, 21f, 7.5f, 21f, 16.5f, 15.5f, 13f) }
+            Icon.File -> { poly(c, 14f, 3.5f, 6f, 3.5f, 6f, 20.5f, 18f, 20.5f, 18f, 7.5f, close = true); poly(c, 14f, 3.5f, 14f, 7.5f, 18f, 7.5f); ln(c, 9f, 12.5f, 15f, 12.5f); ln(c, 9f, 16f, 13f, 16f) }
+            Icon.Send -> { poly(c, 20.5f, 3.5f, 3.5f, 10.5f, 10.5f, 13.5f, 13.5f, 20.5f, close = true); ln(c, 20.5f, 3.5f, 10.5f, 13.5f) }
+            Icon.Inbox -> { poly(c, 7.5f, 9f, 5f, 9f, 3.5f, 14f, 3.5f, 20f, 20.5f, 20f, 20.5f, 14f, 19f, 9f, 16.5f, 9f); poly(c, 3.5f, 14f, 8.5f, 14f, 9.5f, 16.5f, 14.5f, 16.5f, 15.5f, 14f, 20.5f, 14f); ln(c, 12f, 3f, 12f, 11f); poly(c, 9f, 8.3f, 12f, 11f, 15f, 8.3f) }
+            Icon.Up -> { ln(c, 12f, 20f, 12f, 4.5f); poly(c, 6f, 10.5f, 12f, 4.5f, 18f, 10.5f) }
+            Icon.Down -> { ln(c, 12f, 4f, 12f, 19.5f); poly(c, 6f, 13.5f, 12f, 19.5f, 18f, 13.5f) }
+            Icon.Scan -> { poly(c, 4f, 8f, 4f, 4f, 8f, 4f); poly(c, 16f, 4f, 20f, 4f, 20f, 8f); poly(c, 20f, 16f, 20f, 20f, 16f, 20f); poly(c, 8f, 20f, 4f, 20f, 4f, 16f); ln(c, 7f, 12f, 17f, 12f) }
+            Icon.Star -> poly(c, 12f, 3.5f, 14.7f, 9.2f, 20.8f, 9.9f, 16.3f, 14.2f, 17.5f, 20.3f, 12f, 17.2f, 6.5f, 20.3f, 7.7f, 14.2f, 3.2f, 9.9f, 9.3f, 9.2f, close = true)
+            Icon.Sliders -> { ln(c, 4f, 7f, 11f, 7f); ln(c, 17f, 7f, 20f, 7f); c.drawCircle(14f, 7f, 2.6f, p); ln(c, 4f, 17f, 7f, 17f); ln(c, 13f, 17f, 20f, 17f); c.drawCircle(10f, 17f, 2.6f, p) }
+            Icon.Phone2 -> { rr(c, 6.5f, 2.5f, 17.5f, 21.5f, 3f); ln(c, 10.5f, 5.5f, 13.5f, 5.5f) }
+            Icon.Bulb -> { path.reset(); path.moveTo(9f, 16.5f); path.quadTo(9f, 14.5f, 7.5f, 13f); path.cubicTo(4.5f, 9.5f, 6.5f, 3.5f, 12f, 3.5f); path.cubicTo(17.5f, 3.5f, 19.5f, 9.5f, 16.5f, 13f); path.quadTo(15f, 14.5f, 15f, 16.5f); path.close(); c.drawPath(path, p); ln(c, 10f, 20f, 14f, 20f) }
             Icon.Spark -> { ln(c, 12f, 3f, 12f, 21f); ln(c, 3f, 12f, 21f, 12f); ln(c, 6f, 6f, 18f, 18f); ln(c, 18f, 6f, 6f, 18f) }
         }
         line()

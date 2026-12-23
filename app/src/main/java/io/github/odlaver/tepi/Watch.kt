@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
 import android.media.AudioDeviceCallback
 import android.media.AudioDeviceInfo
@@ -24,6 +25,7 @@ class Watch(private val context: Context, private val prefs: Prefs, private val 
     private var lowShown = 100
     private var lastRinger = -1
     private val camsBusy = HashSet<String>()
+    private val front = HashMap<String, Boolean>()
     private var mic = false
     private var ready = false
 
@@ -85,6 +87,13 @@ class Watch(private val context: Context, private val prefs: Prefs, private val 
             mic = !configs.isNullOrEmpty()
             report()
         }
+    }
+
+    // Back camera only; face unlock uses front
+    val filming get() = ready && camsBusy.any { !faces(it) }
+
+    private fun faces(id: String) = front.getOrPut(id) {
+        try { camera.getCameraCharacteristics(id).get(CameraCharacteristics.LENS_FACING) == CameraCharacteristics.LENS_FACING_FRONT } catch (_: Exception) { false }
     }
 
     private fun report() {

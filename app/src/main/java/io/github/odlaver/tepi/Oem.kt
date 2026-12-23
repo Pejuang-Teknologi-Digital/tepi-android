@@ -2,6 +2,7 @@ package io.github.odlaver.tepi
 
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.app.AppOpsManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -47,6 +48,17 @@ object Oem {
 
     // Has its own autostart switch
     val hasAutostart get() = pages.isNotEmpty()
+
+    // Xiaomi app op 10008; null elsewhere
+    @SuppressLint("DiscouragedPrivateApi")
+    fun autostart(c: Context): Boolean? {
+        if (family != Family.Xiaomi) return null
+        return try {
+            val int = Int::class.javaPrimitiveType
+            val ask = AppOpsManager::class.java.getMethod("checkOpNoThrow", int, int, String::class.java)
+            ask.invoke(c.getSystemService(AppOpsManager::class.java), 10008, android.os.Process.myUid(), c.packageName) == AppOpsManager.MODE_ALLOWED
+        } catch (_: Exception) { null }
+    }
 
     val name: String get() = Build.MANUFACTURER.replaceFirstChar { it.uppercase() }
 

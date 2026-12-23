@@ -4,10 +4,15 @@ import android.app.Notification
 import android.app.PendingIntent
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.drawable.Icon as Picture
 import android.os.Build
+import android.provider.Settings
 import android.service.notification.StatusBarNotification
 
 enum class LiveKind { Incoming, Call, Progress, Nav, Clock, Promoted }
+
+// What the lock screen may show
+enum class Secret { Open, AppOnly, Hidden }
 
 class LiveItem(
     val key: String,
@@ -28,26 +33,58 @@ class LiveItem(
     // Live Update chip text
     val short: String = "",
     val chrono: Boolean = false,
-)
+    val secret: Secret = Secret.Open,
+) {
+    // Worked out once, read on every draw
+    val labels = actions.map { it.title.toString() }
+    val frac = if (max > 0) (progress.toFloat() / max).coerceIn(0f, 1f) else 0f
+    val percent = if (max > 0 && !indeterminate) "${(frac * 100).toInt()}%" else ""
+}
 
 // Ongoing notifications worth an island activity
-class Live(private val context: Context, private val prefs: Prefs, private val iconOf: (Notification, String) -> Bitmap?, private val changed: () -> Unit) {
+class Live(private val context: Context, private val prefs: Prefs, private val iconOf: (Notification, String) -> Bitmap?, private val channel: (String) -> Int?, private val changed: () -> Unit) {
     private val items = LinkedHashMap<String, LiveItem>()
 
-    fun of(kind: LiveKind) = items.values.filter { it.kind == kind }
+    // Kept per kind until that kind changes
+    private val all = arrayOfNulls<List<LiveItem>>(LiveKind.entries.size)
+    private val safe = arrayOfNulls<List<LiveItem>>(LiveKind.entries.size)
+
+    // Locked: private items keep only their app
+    fun of(kind: LiveKind, locked: Boolean = false): List<LiveItem> {
+        val kept = if (locked) safe else all
+        return kept[kind.ordinal] ?: items.values.filter { it.kind == kind && !(locked && it.secret == Secret.Hidden) }
+            .map { if (locked && it.secret == Secret.AppOnly) masked(it) else it }
+            .also { kept[kind.ordinal] = it }
+    }
 
     fun posted(sbn: StatusBarNotification) {
         val item = parse(sbn)
-        val had = items.remove(sbn.key) != null
-        if (item != null) items[sbn.key] = item
-        if (item != null || had) changed()
+        if (item == null) { removed(sbn.key); return }
+        items.remove(sbn.key)?.let { stale(it) }
+        items[sbn.key] = item
+        stale(item)
+        changed()
     }
 
     fun removed(key: String) {
-        if (items.remove(key) != null) changed()
+        shots.remove(key)
+        stale(items.remove(key) ?: return)
+        if (items.isEmpty()) apps.clear()
+        changed()
     }
 
-    fun clear() = items.clear()
+    fun clear() {
+        items.clear()
+        shots.clear()
+        apps.clear()
+        all.fill(null)
+        safe.fill(null)
+    }
+
+    private fun stale(it: LiveItem) {
+        all[it.kind.ordinal] = null
+        safe[it.kind.ordinal] = null
+    }
 
     private fun parse(sbn: StatusBarNotification): LiveItem? {
         val n = sbn.notification
@@ -58,14 +95,14 @@ class Live(private val context: Context, private val prefs: Prefs, private val i
         val chrono = x.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER)
         val max = x.getInt(Notification.EXTRA_PROGRESS_MAX, 0)
         val indet = x.getBoolean(Notification.EXTRA_PROGRESS_INDETERMINATE)
+        // CallStyle: 1 incoming, 2 ongoing, 3 screening
+        val call = if (Build.VERSION.SDK_INT >= 31) x.getInt(Notification.EXTRA_CALL_TYPE, 0) else 0
         val kind = when {
             n.category == Notification.CATEGORY_CALL -> {
                 if (!prefs.bool("act.call", true)) return null
-                val type = if (Build.VERSION.SDK_INT >= 31) x.getInt(Notification.EXTRA_CALL_TYPE, 0) else 0
-                // CallStyle: 1 incoming, 2 ongoing, 3 screening
                 when {
-                    type == 1 || type == 3 -> LiveKind.Incoming
-                    type == 2 || chrono -> LiveKind.Call
+                    call == 1 || call == 3 -> LiveKind.Incoming
+                    call == 2 || chrono -> LiveKind.Call
                     sbn.isOngoing -> LiveKind.Incoming
                     else -> return null
                 }
@@ -81,16 +118,20 @@ class Live(private val context: Context, private val prefs: Prefs, private val i
         if (kind == LiveKind.Progress && max > 0 && x.getInt(Notification.EXTRA_PROGRESS, 0) >= max) return null
         val countDown = x.getBoolean(Notification.EXTRA_CHRONOMETER_COUNT_DOWN)
         val top = if (kind == LiveKind.Promoted) promotedMax(n, max) else max
+        val acts = n.actions?.filter { it.actionIntent != null && !it.title.isNullOrBlank() }.orEmpty()
         return LiveItem(
             sbn.key, kind, sbn.packageName,
-            title.ifEmpty { label(sbn.packageName) }, text,
-            iconOf(n, sbn.packageName),
+            title.ifEmpty { app(sbn.packageName).name }, text,
+            icon(sbn),
             x.getInt(Notification.EXTRA_PROGRESS, 0), top, indet,
-            n.`when`, countDown, n.contentIntent,
-            n.actions?.filter { it.actionIntent != null }.orEmpty(),
+            // Apps may leave it at zero
+            n.`when`.takeIf { it > 0 } ?: sbn.postTime, countDown, n.contentIntent,
+            // Only CallStyle puts answer last
+            if (kind == LiveKind.Incoming && call == 0) acts.take(2) else acts,
             kind == LiveKind.Incoming && Banners.systemOwns(prefs),
             if (kind == LiveKind.Promoted && Build.VERSION.SDK_INT >= 36) n.shortCriticalText.orEmpty() else "",
             chrono,
+            secret(sbn),
         )
     }
 
@@ -104,6 +145,55 @@ class Live(private val context: Context, private val prefs: Prefs, private val i
             (Notification.Builder.recoverBuilder(context, n).style as? Notification.ProgressStyle)?.progressMax ?: 0
         } catch (_: Exception) { 0 }
     }
+
+    // Same icon, several posts a second
+    private class Shot(val from: Picture?, val bmp: Bitmap?)
+    private val shots = HashMap<String, Shot>()
+
+    // Not recycled: a closing island draws it
+    private fun icon(sbn: StatusBarNotification): Bitmap? {
+        val from = sbn.notification.getLargeIcon()
+        shots[sbn.key]?.let { if (same(it.from, from)) return it.bmp }
+        return iconOf(sbn.notification, sbn.packageName).also { shots[sbn.key] = Shot(from, it) }
+    }
+
+    // Bitmaps arrive as new copies every time
+    private fun same(a: Picture?, b: Picture?) = a === b || a != null && b != null && Build.VERSION.SDK_INT >= 28 && a.type == b.type && when (a.type) {
+        Picture.TYPE_RESOURCE -> a.resId == b.resId && a.resPackage == b.resPackage
+        Picture.TYPE_URI -> a.uri == b.uri
+        else -> false
+    }
+
+    // Strictest of app, channel, and phone settings
+    fun secret(sbn: StatusBarNotification): Secret {
+        val own = sbn.notification.visibility
+        val set = channel(sbn.key)
+        return when {
+            own == Notification.VISIBILITY_SECRET || set == Notification.VISIBILITY_SECRET || !allowed("lock_screen_show_notifications", 1) -> Secret.Hidden
+            set == Notification.VISIBILITY_PRIVATE -> Secret.AppOnly
+            own == Notification.VISIBILITY_PUBLIC || allowed("lock_screen_allow_private_notifications", 0) -> Secret.Open
+            else -> Secret.AppOnly
+        }
+    }
+
+    private fun allowed(key: String, otherwise: Int) = try {
+        Settings.Secure.getInt(context.contentResolver, key, otherwise) == 1
+    } catch (_: Exception) { otherwise == 1 }
+
+    // Calls keep answer and decline
+    private fun masked(it: LiveItem): LiveItem {
+        val a = app(it.pkg)
+        return LiveItem(
+            it.key, it.kind, it.pkg, a.name, "", a.icon, it.progress, it.max, it.indeterminate, it.whenMs, it.countDown, it.intent,
+            if (it.kind == LiveKind.Incoming) it.actions else emptyList(), it.quiet, "", it.chrono, it.secret,
+        )
+    }
+
+    private class App(val name: String, val icon: Bitmap?)
+    private val apps = HashMap<String, App>()
+
+    // Bare notification: falls back to app icon
+    private fun app(pkg: String) = apps.getOrPut(pkg) { App(label(pkg), iconOf(Notification(), pkg)) }
 
     private fun label(pkg: String) = try {
         context.packageManager.getApplicationLabel(context.packageManager.getApplicationInfo(pkg, 0)).toString()

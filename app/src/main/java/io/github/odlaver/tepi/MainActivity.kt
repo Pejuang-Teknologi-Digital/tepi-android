@@ -1,6 +1,5 @@
 package io.github.odlaver.tepi
 
-import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.graphics.Canvas
@@ -14,9 +13,9 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.provider.Settings
-import android.service.notification.NotificationListenerService
 import android.view.Gravity
 import android.view.View
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 
 // Tepi's eyes, blinking now and then
@@ -83,9 +82,7 @@ class MainActivity : Page() {
         super.onResume()
         resumedAt = SystemClock.uptimeMillis()
         // Access just granted: ask Android to bind
-        if (Listener.hasAccess(this) && !Listener.connected) {
-            NotificationListenerService.requestRebind(ComponentName(this, Listener::class.java))
-        }
+        if (!Listener.connected) Listener.revive(this)
         Listener.instance?.ensureIsland()
         lastState = ""
         poll.run()
@@ -111,7 +108,9 @@ class MainActivity : Page() {
     private fun canDraw() = overlay() || a11y()
     private fun blocked() = canDraw() && access() && !Listener.connected && SystemClock.uptimeMillis() - resumedAt > 5000
     private fun running() = prefs.enabled && canDraw() && access() && Listener.connected
-    private fun state() = "${Access.paused(this)}${prefs.enabled}${overlay()}${access()}${a11y()}${Listener.connected}${blocked()}${Oem.batteryFree(this)}"
+    private fun hidden() = Listener.instance?.island?.reason ?: Hide.None
+    private fun kept() = Oem.autostart(this)
+    private fun state() = "${kept()}${Access.paused(this)}${prefs.enabled}${overlay()}${access()}${a11y()}${Listener.connected}${blocked()}${Oem.batteryFree(this)}${hidden()}"
 
     override fun build() {
         hero()
@@ -145,23 +144,25 @@ class MainActivity : Page() {
             background = GradientDrawable().apply { setColor(Color.BLACK); cornerRadius = dp(22f); setStroke(dpi(1f), Color.argb(40, 255, 255, 255)) }
         }
         val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        top.addView(Mark(this).apply { contentDescription = null; importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }, LinearLayout.LayoutParams(dpi(28f), dpi(22f)).apply { marginEnd = dpi(12f) })
+        top.addView(Mark(this).apply { contentDescription = null; importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }, LinearLayout.LayoutParams(dpi(34f), dpi(22f)).apply { marginEnd = dpi(10f) })
         top.addView(text(getString(R.string.app_name), 22f, Color.WHITE, bold = true))
         top.addView(text(BuildConfig.VERSION_NAME, 12f, Color.argb(150, 255, 255, 255)).apply { setPadding(dpi(6f), dpi(6f), 0, 0) },
             LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         // Master switch, white on the black card
-        top.addView(android.widget.Switch(this).apply {
-            isChecked = prefs.enabled
+        val flip = Flip(this, Color.WHITE, Color.BLACK, prefs.enabled)
+        val master = FrameLayout(this).apply {
             contentDescription = getString(R.string.enable_tepi)
-            val states = arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf())
-            thumbTintList = android.content.res.ColorStateList(states, intArrayOf(Color.WHITE, Color.rgb(150, 150, 152)))
-            trackTintList = android.content.res.ColorStateList(states, intArrayOf(Color.rgb(52, 199, 89), Color.argb(90, 255, 255, 255)))
-            setOnCheckedChangeListener { _, on ->
-                prefs.enabled = on
-                Listener.instance?.applyEnabled()
-                rebuild()
-            }
-        })
+            background = ripple(null)
+            press(16f, Color.WHITE) { }
+            addView(flip, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.END or Gravity.CENTER_VERTICAL))
+        }
+        flip.drive(master) { on ->
+            prefs.enabled = on
+            Listener.instance?.applyEnabled() ?: Listener.revive(this)
+            main.removeCallbacks(poll)
+            main.postDelayed(poll, Flip.TIME + 20)
+        }
+        top.addView(master, LinearLayout.LayoutParams(dpi(60f), dpi(44f)))
         card.addView(top)
         val run = running()
         val statusRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dpi(12f), 0, 0) }
@@ -173,40 +174,56 @@ class MainActivity : Page() {
         }, LinearLayout.LayoutParams(dpi(8f), dpi(8f)).apply { marginEnd = dpi(8f) })
         statusRow.addView(text(getString(when {
             !prefs.enabled -> R.string.status_off
+            run && hidden() == Hide.Hour -> R.string.status_hour
+            run && hidden() == Hide.Landscape -> R.string.status_landscape
             run -> R.string.status_running
             blocked() -> R.string.status_blocked
             canDraw() && access() -> R.string.status_waiting
             else -> R.string.status_missing
         }), 13f, Color.argb(200, 255, 255, 255)), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-        if (run) statusRow.addView(text(getString(R.string.test), 12f, Color.BLACK, bold = true).apply {
-            gravity = Gravity.CENTER
-            minHeight = dpi(30f)
-            setPadding(dpi(12f), 0, dpi(12f), 0)
-            background = ripple(GradientDrawable().apply { setColor(Color.WHITE); cornerRadius = dp(15f) })
-            isFocusable = true
-            setOnClickListener { Listener.instance?.test() }
-        })
         card.addView(statusRow)
+        val acts = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dpi(12f), 0, 0) }
+        val hour = run && hidden() == Hide.Hour
+        if (run) acts.addView(onCard(getString(if (hour) R.string.unhide else R.string.test), true) { Listener.instance?.let { if (hour) it.island?.hideHour(false) else it.test() } },
+            LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginEnd = dpi(8f) })
+        acts.addView(onCard(getString(R.string.check), false) { startActivity(Intent(this, Check::class.java)) })
+        card.addView(acts)
         col.addView(card, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dpi(12f) })
     }
 
+    // Buttons on the black card
+    private fun onCard(label: String, primary: Boolean, act: () -> Unit) = text(label, 13f, if (primary) Color.BLACK else Color.WHITE, bold = true).apply {
+        gravity = Gravity.CENTER
+        minHeight = dpi(44f)
+        minWidth = dpi(64f)
+        setPadding(dpi(16f), 0, dpi(16f), 0)
+        background = ripple(GradientDrawable().apply { setColor(if (primary) Color.WHITE else Color.rgb(44, 44, 46)); cornerRadius = dp(12f) })
+        press(12f, if (primary) Color.BLACK else Color.WHITE, act)
+    }
+
     private fun done(ok: Boolean, label: Int, action: () -> Unit): View =
-        if (ok) View(this).apply { background = IconDrawable(Icon.Check, ink, dpi(18f)); layoutParams = LinearLayout.LayoutParams(dpi(18f), dpi(18f)) }
+        if (ok) View(this).apply {
+            background = IconDrawable(Icon.Check, ink, dpi(18f))
+            contentDescription = getString(R.string.check_yes)
+            layoutParams = LinearLayout.LayoutParams(dpi(18f), dpi(18f))
+        }
         else button(getString(label)) { action() }
 
     private fun steps() {
         // Accessibility is optional
-        val need = listOf(overlay(), access(), Oem.batteryFree(this)).count { !it } + if (Oem.hasAutostart && blocked()) 1 else 0
+        val auto = kept()
+        val held = auto == false || (auto == null && blocked())
+        val need = listOf(overlay(), access(), Oem.batteryFree(this)).count { !it } + if (Oem.hasAutostart && held) 1 else 0
         label(if (need == 0) getString(R.string.steps_done) else resources.getQuantityString(R.plurals.steps_left, need, need))
         val g = group()
         row(g, getString(R.string.perm_overlay), if (overlay()) null else getString(R.string.perm_overlay_sub), done(overlay(), R.string.grant) {
             startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
         }, Icon.Layers)
-        row(g, getString(R.string.perm_listener), if (access()) null else getString(R.string.perm_listener_sub), done(access(), R.string.grant) { openListenerSettings() }, Icon.Bell)
+        row(g, getString(R.string.perm_listener), if (access()) null else getString(R.string.perm_listener_sub), done(access(), R.string.grant) { Listener.openSettings(this) }, Icon.Bell)
         if (!access() && Build.VERSION.SDK_INT >= 33) restricted(g)
         if (Oem.hasAutostart) {
-            val detail = getString(if (blocked()) R.string.autostart_blocked else R.string.autostart_sub, Oem.name)
-            row(g, getString(R.string.autostart), detail, button(getString(R.string.open), blocked()) { Oem.openAutostart(this) }, Icon.Power)
+            val detail = when { auto == true -> null; auto == false -> getString(R.string.autostart_off, Oem.name); held -> getString(R.string.autostart_blocked); else -> getString(R.string.autostart_sub, Oem.name) }
+            row(g, getString(R.string.autostart), detail, if (auto == true) done(true, R.string.open) { } else button(getString(R.string.open), held) { Oem.openAutostart(this) }, Icon.Power)
         }
         row(g, getString(R.string.battery), if (Oem.batteryFree(this)) null else getString(R.string.battery_sub),
             done(Oem.batteryFree(this), R.string.grant) { Oem.askBattery(this) }, Icon.Battery)
@@ -234,17 +251,6 @@ class MainActivity : Page() {
             startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(COFFEE)))
         }
         note(getString(R.string.made_by, getString(R.string.publisher_name)))
-    }
-
-    private fun openListenerSettings() {
-        val me = ComponentName(this, Listener::class.java).flattenToString()
-        try {
-            if (Build.VERSION.SDK_INT >= 30) startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS)
-                .putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, me))
-            else startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
-        } catch (_: Exception) {
-            startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
-        }
     }
 
     companion object {

@@ -39,12 +39,13 @@ class Ui(context: Context) {
     val radiusRow = dp(14f)
     val radiusButton = dp(12f)
     val btnH = dp(36f)
+    val tap = dp(44f)
     val iconS = dp(18f)
 
     // Tone.Dark from Tepi Windows
     var ink = Color.rgb(245, 245, 247)
     var sub = Color.argb(158, 245, 245, 247)
-    var faint = Color.argb(92, 245, 245, 247)
+    var faint = Color.argb(136, 245, 245, 247)
     var fill = Color.argb(28, 255, 255, 255)
     var fillStrong = Color.argb(46, 255, 255, 255)
     var line = Color.argb(23, 255, 255, 255)
@@ -60,22 +61,7 @@ class Ui(context: Context) {
 
     // Most vivid cover colour, readable on surface
     fun coverAccent(): Int? {
-        val art = coverArt ?: return null
-        if (art.isRecycled) return null
-        val small = try { Bitmap.createScaledBitmap(art, 16, 16, true) } catch (_: Exception) { return null }
-        val hsv = FloatArray(3)
-        var best = 0f
-        var pick: Int? = null
-        for (y in 0 until 16) for (x in 0 until 16) {
-            val px = small.getPixel(x, y)
-            Color.colorToHSV(px, hsv)
-            val score = hsv[1] * (1f - kotlin.math.abs(hsv[2] - 0.7f))
-            if (score > best) { best = score; pick = px }
-        }
-        if (small !== art) small.recycle()
-        val c = pick ?: return null
-        if (best < 0.12f) return null
-        Color.colorToHSV(c, hsv)
+        val hsv = coverArt?.let { Tint.vivid(it) } ?: return null
         hsv[1] = hsv[1].coerceAtMost(0.75f)
         hsv[2] = if (dark) hsv[2].coerceAtLeast(0.85f) else hsv[2].coerceAtMost(0.5f)
         return Color.HSVToColor(hsv)
@@ -114,7 +100,7 @@ class Ui(context: Context) {
         val f = if (dark) Color.WHITE else Color.BLACK
         ink = t
         sub = Color.argb(if (dark) 158 else 170, Color.red(t), Color.green(t), Color.blue(t))
-        faint = Color.argb(if (dark) 92 else 110, Color.red(t), Color.green(t), Color.blue(t))
+        faint = Color.argb(if (dark) 136 else 152, Color.red(t), Color.green(t), Color.blue(t))
         fill = Color.argb(if (dark) 28 else 20, Color.red(f), Color.green(f), Color.blue(f))
         fillStrong = Color.argb(if (dark) 46 else 34, Color.red(f), Color.green(f), Color.blue(f))
         line = Color.argb(if (dark) 23 else 26, Color.red(f), Color.green(f), Color.blue(f))
@@ -128,26 +114,6 @@ class Ui(context: Context) {
         radiusPanel = dp(radiusDp.toFloat())
     }
 
-    // WCAG contrast ratio between two colours
-    fun contrast(a: Int, b: Int): Float {
-        val la = Color.luminance(a) + 0.05f
-        val lb = Color.luminance(b) + 0.05f
-        return max(la, lb) / min(la, lb)
-    }
-
-    // Shift brightness until it reads on the surface
-    fun readable(c: Int, on: Int, need: Float = 3f): Int {
-        val hsv = FloatArray(3).also { Color.colorToHSV(c, it) }
-        val up = Color.luminance(on) < 0.18f
-        repeat(30) {
-            val now = Color.HSVToColor(hsv)
-            if (contrast(now, on) >= need) return now
-            if (up) { if (hsv[2] < 1f) hsv[2] = min(1f, hsv[2] + 0.05f) else hsv[1] = max(0f, hsv[1] - 0.05f) }
-            else hsv[2] = max(0f, hsv[2] - 0.05f)
-        }
-        return Color.HSVToColor(hsv)
-    }
-
     fun alpha(color: Int, a: Float) = Color.argb((Color.alpha(color) * a).toInt().coerceIn(0, 255), Color.red(color), Color.green(color), Color.blue(color))
 
     fun fill(c: Canvas, r: RectF, radius: Float, color: Int, a: Float) {
@@ -155,8 +121,46 @@ class Ui(context: Context) {
         c.drawRoundRect(r, radius, radius, solid)
     }
 
+    // Measured texts; repeat draws allocate nothing
+    private class Run(val src: CharSequence, val p: TextPaint, val size: Float, val full: Float) {
+        var cutAt = -1f
+        var out = src
+        var w = full
+    }
+    private val runs = arrayOfNulls<Run>(RUNS)
+    private var runAt = 0
+
+    private fun run(s: CharSequence, p: TextPaint): Run {
+        for (r in runs) if (r != null && r.p === p && r.size == p.textSize && (r.src === s || r.src == s)) return r
+        val made = Run(s, p, p.textSize, p.measureText(s, 0, s.length))
+        runs[runAt] = made
+        runAt = (runAt + 1) % RUNS
+        return made
+    }
+
+    private fun fit(s: CharSequence, p: TextPaint, width: Float): Run {
+        val r = run(s, p)
+        if (r.full <= width) {
+            r.out = r.src; r.w = r.full; r.cutAt = -1f
+        } else if (r.cutAt != width) {
+            r.out = TextUtils.ellipsize(s, p, max(0f, width), TextUtils.TruncateAt.END)
+            r.w = p.measureText(r.out, 0, r.out.length)
+            r.cutAt = width
+        }
+        return r
+    }
+
+    fun wide(s: CharSequence, p: TextPaint) = run(s, p).full
+
+    // Finger-sized target around a smaller shape
+    fun hit(r: RectF, x: Float, y: Float): Boolean {
+        val gx = max(0f, (tap - r.width()) / 2)
+        val gy = max(0f, (tap - r.height()) / 2)
+        return x >= r.left - gx && x <= r.right + gx && y >= r.top - gy && y <= r.bottom + gy
+    }
+
     fun text(c: Canvas, s: CharSequence, p: TextPaint, x: Float, baseline: Float, width: Float, a: Float) {
-        val t = TextUtils.ellipsize(s, p, max(0f, width), TextUtils.TruncateAt.END)
+        val t = fit(s, p, width).out
         val base = p.alpha
         p.alpha = (base * a).toInt()
         c.drawText(t, 0, t.length, x, baseline, p)
@@ -167,14 +171,15 @@ class Ui(context: Context) {
     fun textEnd(c: Canvas, s: CharSequence, p: TextPaint, x: Float, baseline: Float, a: Float) {
         val base = p.alpha
         p.alpha = (base * a).toInt()
-        c.drawText(s, 0, s.length, x - p.measureText(s, 0, s.length), baseline, p)
+        c.drawText(s, 0, s.length, x - wide(s, p), baseline, p)
         p.alpha = base
     }
 
     // Vertically centred on cy
     fun centered(c: Canvas, s: CharSequence, p: TextPaint, cx: Float, cy: Float, width: Float, a: Float) {
-        val t = TextUtils.ellipsize(s, p, max(0f, width), TextUtils.TruncateAt.END)
-        val w = p.measureText(t, 0, t.length)
+        val f = fit(s, p, width)
+        val t = f.out
+        val w = f.w
         val base = p.alpha
         p.alpha = (base * a).toInt()
         c.drawText(t, 0, t.length, cx - w / 2, cy - (p.ascent() + p.descent()) / 2, p)
@@ -213,8 +218,9 @@ class Ui(context: Context) {
         if (text.isEmpty()) { this.icon(c, icon, r.centerX(), r.centerY(), iconS, fg, a); return }
         val gap = dp(6f)
         val room = r.width() - s16 - iconS - gap
-        val t = TextUtils.ellipsize(text, p, max(0f, room), TextUtils.TruncateAt.END)
-        val w = iconS + gap + p.measureText(t, 0, t.length)
+        val f = fit(text, p, room)
+        val t = f.out
+        val w = iconS + gap + f.w
         val x = r.centerX() - w / 2
         this.icon(c, icon, x + iconS / 2, r.centerY(), iconS, fg, a)
         val base = p.alpha
@@ -294,8 +300,24 @@ class Ui(context: Context) {
         c.drawCircle(cx, cy, r, solid)
     }
 
+    private val clockAt = LongArray(8) { -1L }
+    private val clockText = Array(8) { "" }
+
     fun clock(ms: Long): String {
         val s = (ms / 1000).coerceAtLeast(0)
-        return if (s >= 3600) "%d:%02d:%02d".format(s / 3600, s / 60 % 60, s % 60) else "%d:%02d".format(s / 60, s % 60)
+        val slot = (s % clockAt.size).toInt()
+        if (clockAt[slot] == s) return clockText[slot]
+        val b = StringBuilder(8)
+        if (s >= 3600) { b.append(s / 3600).append(':'); two(b, s / 60 % 60) } else b.append(s / 60)
+        b.append(':')
+        two(b, s % 60)
+        clockAt[slot] = s
+        return b.toString().also { clockText[slot] = it }
+    }
+
+    private fun two(b: StringBuilder, v: Long) { if (v < 10) b.append('0'); b.append(v) }
+
+    private companion object {
+        const val RUNS = 64
     }
 }

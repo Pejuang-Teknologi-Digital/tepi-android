@@ -17,6 +17,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.WindowInsets
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 
 // First-run tour, also from About
@@ -40,31 +41,43 @@ class Tour : Activity() {
         if (Build.VERSION.SDK_INT >= 30) window.setDecorFitsSystemWindows(false)
         window.statusBarColor = Color.BLACK
         window.navigationBarColor = Color.BLACK
+        val conf = resources.configuration
+        val wide = conf.screenWidthDp > conf.screenHeightDp
+        // Tablets: text never runs the full width
+        val side = maxOf(dpi(28f), dpi((conf.screenWidthDp - if (wide) 1100 else 560) / 2f))
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(Color.BLACK)
-            setPadding(dpi(28f), dpi(24f), dpi(28f), dpi(24f))
+            setPadding(side, dpi(24f), side, dpi(24f))
         }
         root.setOnApplyWindowInsetsListener { v, insets ->
             if (Build.VERSION.SDK_INT >= 30) {
                 val b = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
-                v.setPadding(dpi(28f) + b.left, dpi(24f) + b.top, dpi(28f) + b.right, dpi(24f) + b.bottom)
+                v.setPadding(side + b.left, dpi(24f) + b.top, side + b.right, dpi(24f) + b.bottom)
             } else {
                 @Suppress("DEPRECATION")
-                v.setPadding(dpi(28f), dpi(24f) + insets.systemWindowInsetTop, dpi(28f), dpi(24f) + insets.systemWindowInsetBottom)
+                v.setPadding(side + insets.systemWindowInsetLeft, dpi(24f) + insets.systemWindowInsetTop, side + insets.systemWindowInsetRight, dpi(24f) + insets.systemWindowInsetBottom)
             }
             insets
         }
+        // Side by side on low screens
+        val parts = LinearLayout(this).apply { orientation = if (wide) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL }
+        root.addView(parts, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         stage = Stage(this)
-        root.addView(stage, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
-        dots = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
-        root.addView(dots, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dpi(24f)))
+        parts.addView(stage, if (wide) LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f) else LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        val words = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        dots = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = if (wide) Gravity.CENTER_VERTICAL else Gravity.CENTER }
+        words.addView(dots, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dpi(24f)))
+        // Large fonts scroll; buttons stay put
+        parts.addView(ScrollView(this).apply { addView(words) },
+            if (wide) LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dpi(28f) }
+            else LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         title = TextView(this).apply { textSize = 26f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD; setPadding(0, dpi(16f), 0, dpi(8f)) }
         body = TextView(this).apply { textSize = 15f; setTextColor(Color.argb(200, 255, 255, 255)); setLineSpacing(0f, 1.2f) }
-        root.addView(title)
-        root.addView(body)
+        words.addView(title)
+        words.addView(body)
         choices = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, dpi(12f), 0, 0) }
-        root.addView(choices)
+        words.addView(choices)
         val bar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dpi(20f), 0, 0) }
         bar.addView(chip(getString(R.string.tour_skip), false) { finishTour() }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dpi(48f)))
         bar.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
@@ -123,8 +136,7 @@ class Tour : Activity() {
         setPadding(dpi(20f), 0, dpi(20f), 0)
         minWidth = dpi(64f)
         background = GradientDrawable().apply { setColor(if (primary) Color.WHITE else Color.TRANSPARENT); cornerRadius = dp(14f) }
-        isFocusable = true
-        setOnClickListener { onClick() }
+        press(14f, if (primary) Color.BLACK else Color.WHITE, onClick)
     }
 
     private fun option(label: String, on: Boolean, onClick: () -> Unit) = TextView(this).apply {
@@ -139,10 +151,9 @@ class Tour : Activity() {
             setStroke(dpi(1f), Color.argb(if (on) 200 else 70, 255, 255, 255))
             cornerRadius = dp(14f)
         }
-        isFocusable = true
         contentDescription = label
         isSelected = on
-        setOnClickListener { onClick() }
+        press(14f, Color.WHITE, onClick)
     }
 
     // Phone top with a moving island
@@ -169,8 +180,7 @@ class Tour : Activity() {
                 0 -> 200f to 40f
                 1 -> 300f to 150f
                 2 -> if (idle == "pill") 84f to 34f else 26f to 26f
-                3 -> 84f to 34f
-                4 -> 200f to 40f
+                LAPTOP -> 200f to 40f
                 else -> 84f to 34f
             }
             w.target = tw * d; h.target = th * d
@@ -221,7 +231,16 @@ class Tour : Activity() {
             val al = (a.value.coerceIn(0f, 1f) * 255).toInt()
             ink.alpha = al
             when (page) {
-                0, 4 -> {
+                LYRICS -> {
+                    // Passed, current, and the next two
+                    val y0 = camY + 74 * d
+                    for ((i, line) in listOf(150f to 0.3f, 210f to 1f, 170f to 0.62f, 120f to 0.38f).withIndex()) {
+                        ink.alpha = (al * line.second).toInt()
+                        r.set(cx - 122 * d, y0 + i * 26 * d, cx - 122 * d + line.first * d, y0 + i * 26 * d + 12 * d)
+                        c.drawRoundRect(r, 6 * d, 6 * d, ink)
+                    }
+                }
+                0, LAPTOP -> {
                     r.set(cx - ww / 2 + 10 * d, camY - 11 * d, cx - ww / 2 + 32 * d, camY + 11 * d)
                     c.drawRoundRect(r, 6 * d, 6 * d, ink)
                     for (i in 0..3) {
@@ -247,8 +266,10 @@ class Tour : Activity() {
     }
 
     companion object {
-        private const val LAST = 5
-        private val TITLES = intArrayOf(R.string.tour1_title, R.string.tour2_title, R.string.tour3_title, R.string.tour4_title, R.string.tour5_title, R.string.tour6_title)
-        private val BODIES = intArrayOf(R.string.tour1_body, R.string.tour2_body, R.string.tour3_body, R.string.tour4_body, R.string.tour5_body, R.string.tour6_body)
+        private const val LYRICS = 4
+        private const val LAPTOP = 5
+        private const val LAST = 6
+        private val TITLES = intArrayOf(R.string.tour1_title, R.string.tour2_title, R.string.tour3_title, R.string.tour4_title, R.string.tour_lyrics_title, R.string.tour5_title, R.string.tour6_title)
+        private val BODIES = intArrayOf(R.string.tour1_body, R.string.tour2_body, R.string.tour3_body, R.string.tour4_body, R.string.tour_lyrics_body, R.string.tour5_body, R.string.tour6_body)
     }
 }

@@ -64,8 +64,7 @@ class Suruh(private val c: Context, private val timers: Timers, private val note
             sameDay(cal, today.apply { add(Calendar.DAY_OF_YEAR, 1) }) -> c.getString(R.string.s_tomorrow)
             else -> java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM).format(java.util.Date(at)) + " "
         }
-        val time = java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date(at))
-        return c.getString(R.string.s_reminded, day, time, what)
+        return c.getString(R.string.s_reminded, day, Words.time(at, c), what)
     }
 
     private fun sameDay(a: Calendar, b: Calendar) = a.get(Calendar.YEAR) == b.get(Calendar.YEAR) && a.get(Calendar.DAY_OF_YEAR) == b.get(Calendar.DAY_OF_YEAR)

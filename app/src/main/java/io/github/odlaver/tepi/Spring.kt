@@ -31,6 +31,9 @@ class Spring(var value: Float, private val eps: Float, var k: Float = 380f, var 
         v = 0f
     }
 
+    // Carry the finger's speed on
+    fun push(speed: Float) { v += speed }
+
     fun to(x: Float, tune: Tune) {
         target = x
         k = tune.k

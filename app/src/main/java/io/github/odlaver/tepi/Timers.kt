@@ -19,6 +19,12 @@ class Timers(private val prefs: Prefs, private val ended: (Kind) -> Unit, privat
         private set
     val laps = ArrayList<Long>()
 
+    // Keeps counting past the laps kept
+    var lapCount = 0
+        private set
+    // Ran out while the service was down
+    private var late: Kind? = null
+
     private val ring = Runnable { finish() }
 
     init {
@@ -36,7 +42,6 @@ class Timers(private val prefs: Prefs, private val ended: (Kind) -> Unit, privat
         kind = Kind.Stopwatch
         startAt = now()
         paused = false
-        laps.clear()
         save()
         changed()
     }
@@ -96,6 +101,7 @@ class Timers(private val prefs: Prefs, private val ended: (Kind) -> Unit, privat
     fun lap() {
         if (kind != Kind.Stopwatch) return
         laps.add(0, elapsed())
+        lapCount++
         while (laps.size > 20) laps.removeAt(laps.size - 1)
         changed()
     }
@@ -106,6 +112,7 @@ class Timers(private val prefs: Prefs, private val ended: (Kind) -> Unit, privat
         kind = null
         paused = false
         laps.clear()
+        lapCount = 0
         save()
         if (notify) changed()
     }
@@ -127,10 +134,8 @@ class Timers(private val prefs: Prefs, private val ended: (Kind) -> Unit, privat
     // Focus rolls into break
     private fun finish() {
         val k = kind ?: return
-        if (k == Kind.Focus) {
-            val brk = prefs.int("focus.break", 5).coerceIn(1, 30)
-            start(Kind.Break, brk * 60_000L)
-        } else {
+        if (k == Kind.Focus) start(Kind.Break, rest(prefs) * 60_000L)
+        else {
             kind = null
             alarm(0)
             save()
@@ -139,21 +144,23 @@ class Timers(private val prefs: Prefs, private val ended: (Kind) -> Unit, privat
         ended(k)
     }
 
+    // Once the listener is up, not before
+    fun report() {
+        val k = late ?: return
+        late = null
+        ended(k)
+    }
+
+    // The alarm outlives the service
+    fun quit() = main.removeCallbacks(ring)
+
     private fun now() = System.currentTimeMillis()
 
-    private fun save() {
-        prefs.sp.edit()
-            .putString("timer.kind", kind?.name ?: "")
-            .putLong("timer.start", startAt)
-            .putLong("timer.end", endAt)
-            .putLong("timer.total", totalMs)
-            .putBoolean("timer.paused", paused)
-            .putLong("timer.value", pausedValue)
-            .apply()
-    }
+    private fun save() = store(prefs, kind, startAt, endAt, totalMs, paused, pausedValue)
 
     // Survives a service restart
     private fun restore() {
+        late = lapse(prefs)?.first
         val name = prefs.str("timer.kind", "")
         kind = Kind.values().firstOrNull { it.name == name } ?: return
         startAt = prefs.sp.getLong("timer.start", 0)
@@ -161,8 +168,38 @@ class Timers(private val prefs: Prefs, private val ended: (Kind) -> Unit, privat
         totalMs = prefs.sp.getLong("timer.total", 0)
         paused = prefs.bool("timer.paused", false)
         pausedValue = prefs.sp.getLong("timer.value", 0)
-        if (kind != Kind.Stopwatch && !paused) {
-            if (endAt <= now()) { kind = null; save() } else arm()
+        if (kind != Kind.Stopwatch && !paused) arm()
+    }
+
+    companion object {
+        fun rest(p: Prefs) = p.int("focus.break", 5).coerceIn(1, 30)
+
+        private fun store(p: Prefs, k: Kind?, start: Long = 0, end: Long = 0, total: Long = 0, paused: Boolean = false, value: Long = 0) {
+            p.sp.edit()
+                .putString("timer.kind", k?.name ?: "")
+                .putLong("timer.start", start)
+                .putLong("timer.end", end)
+                .putLong("timer.total", total)
+                .putBoolean("timer.paused", paused)
+                .putLong("timer.value", value)
+                .apply()
+        }
+
+        // What ran out unseen, plus next alarm
+        fun lapse(p: Prefs): Pair<Kind, Long>? {
+            val name = p.str("timer.kind", "")
+            val k = Kind.values().firstOrNull { it.name == name } ?: return null
+            val end = p.sp.getLong("timer.end", 0)
+            val now = System.currentTimeMillis()
+            if (k == Kind.Stopwatch || p.bool("timer.paused", false) || end > now) return null
+            // Break counts from the real focus end
+            val brk = if (k == Kind.Focus) rest(p) * 60_000L else 0L
+            if (end + brk > now) {
+                store(p, Kind.Break, end, end + brk, brk)
+                return k to end + brk
+            }
+            store(p, null)
+            return (if (k == Kind.Focus) Kind.Break else k) to 0L
         }
     }
 }

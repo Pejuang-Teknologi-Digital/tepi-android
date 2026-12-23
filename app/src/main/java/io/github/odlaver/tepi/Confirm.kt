@@ -13,17 +13,18 @@ class Confirm : Activity() {
         super.onCreate(savedInstanceState)
         val id = intent.getIntExtra(ID, -1)
         val what = intent.getStringExtra(WHAT).orEmpty()
+        val seen = intent.getBooleanExtra(SEEN, false)
         val pc = Listener.instance?.pc
         if (id < 0 || pc == null) { finish(); return }
         if (Build.VERSION.SDK_INT < 29) { lockScreen(what); return }
         val b = BiometricPrompt.Builder(this)
             .setTitle(getString(R.string.allow_title))
-            .setSubtitle(what.take(120))
+            .setSubtitle(brief(what))
         if (Build.VERSION.SDK_INT >= 30) b.setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG or BiometricManager.Authenticators.DEVICE_CREDENTIAL)
         else @Suppress("DEPRECATION") b.setDeviceCredentialAllowed(true)
         b.build().authenticate(CancellationSignal(), mainExecutor, object : BiometricPrompt.AuthenticationCallback() {
             override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult?) {
-                pc.decide(id, "allow")
+                pc.decide(id, "allow", seen)
                 finish()
             }
             override fun onAuthenticationError(code: Int, msg: CharSequence?) = finish()
@@ -34,7 +35,7 @@ class Confirm : Activity() {
     @Suppress("DEPRECATION")
     private fun lockScreen(what: String) {
         val km = getSystemService(android.app.KeyguardManager::class.java)
-        val i = km.createConfirmDeviceCredentialIntent(getString(R.string.allow_title), what.take(120))
+        val i = km.createConfirmDeviceCredentialIntent(getString(R.string.allow_title), brief(what))
         if (i == null) { finish(); return }
         startActivityForResult(i, 1)
     }
@@ -44,12 +45,16 @@ class Confirm : Activity() {
         @Suppress("DEPRECATION")
         super.onActivityResult(requestCode, resultCode, data)
         val id = intent.getIntExtra(ID, -1)
-        if (requestCode == 1 && resultCode == RESULT_OK && id >= 0) Listener.instance?.pc?.decide(id, "allow")
+        if (requestCode == 1 && resultCode == RESULT_OK && id >= 0) Listener.instance?.pc?.decide(id, "allow", intent.getBooleanExtra(SEEN, false))
         finish()
     }
+
+    // System dialog fits two lines
+    private fun brief(s: String) = if (s.length > 120) s.take(119) + "…" else s
 
     companion object {
         const val ID = "id"
         const val WHAT = "what"
+        const val SEEN = "seen"
     }
 }

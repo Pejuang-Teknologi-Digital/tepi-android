@@ -65,6 +65,11 @@ class Prefs(context: Context) {
         get() = str("look.material", "solid")
         set(v) = set("look.material", v)
 
+    // short, always, still
+    var musicBars: String
+        get() = str("music.bars", "short")
+        set(v) = set("music.bars", v)
+
     // Percent, 60 to 100
     var opacity: Int
         get() = int("look.opacity", 100).coerceIn(60, 100)
@@ -103,6 +108,11 @@ class Prefs(context: Context) {
         get() = int("look.width", 380)
         set(v) = set("look.width", v)
 
+    // Tablets and open foldables
+    var widthBigDp: Int
+        get() = int("look.width.big", 640).coerceIn(BIG_MIN, BIG_MAX)
+        set(v) = set("look.width.big", v)
+
     var panelStyle: String
         get() = str("look.panel", "attached")
         set(v) = set("look.panel", v)
@@ -125,6 +135,13 @@ class Prefs(context: Context) {
         get() = int("cal.size", 0)
         set(v) = set("cal.size", v)
 
+    // Per screen; natural one keeps old values
+    fun cal(key: String, at: String, natural: Boolean): Int {
+        if (sp.contains(key + at)) return int(key + at, 0)
+        if (!natural) return 0
+        return if (key == "cal.y") calY else int(key, 0)
+    }
+
     var closeSec: Int
         get() = int("look.close", 9)
         set(v) = set("look.close", v)
@@ -137,15 +154,68 @@ class Prefs(context: Context) {
         get() = bool("hide.fullscreen", true)
         set(v) = set("hide.fullscreen", v)
 
+    // Wall clock, so sleep counts too
+    var hiddenUntil: Long
+        get() = sp.getLong("hide.until", 0L)
+        set(v) = sp.edit().putLong("hide.until", v).apply()
+
+    // Clock set back: never hide longer
+    fun hourLeft(): Long {
+        val until = hiddenUntil
+        if (until == 0L) return 0L
+        val left = until - System.currentTimeMillis()
+        if (left > HOUR) { hiddenUntil = System.currentTimeMillis() + HOUR; return HOUR }
+        return left.coerceAtLeast(0L)
+    }
+
+    // Lyrics over the lock screen
+    var lockLyrics: Boolean
+        get() = bool("lock.lyrics", false)
+        set(v) = set("lock.lyrics", v)
+
+    var lockMode: String
+        get() = str("lock.mode", "auto")
+        set(v) = set("lock.mode", v)
+
+    var lockSize: Int
+        get() = int("lock.size", 1).coerceIn(0, 2)
+        set(v) = set("lock.size", v)
+
+    var lockAlign: String
+        get() = str("lock.align", "left")
+        set(v) = set("lock.align", v)
+
+    var lockCover: Boolean
+        get() = bool("lock.cover", true)
+        set(v) = set("lock.cover", v)
+
+    var lockAwake: String
+        get() = str("lock.awake", "off")
+        set(v) = set("lock.awake", v)
+
+    var lockLive: Boolean
+        get() = bool("lock.live", false)
+        set(v) = set("lock.live", v)
+
+    // Percent of free band, 100 is low
+    fun lockY(landscape: Boolean) = int(if (landscape) "lock.y.l" else "lock.y", 100).coerceIn(0, 100)
+    fun setLockY(landscape: Boolean, v: Int) = set(if (landscape) "lock.y.l" else "lock.y", v)
+
     // Low-power: auto, on, off
     var lowPower: String
         get() = str("power.low", Power.AUTO)
         set(v) = set("power.low", v)
 
+    // No flourishes: chosen, low power, or system-wide
+    val calm get() = motion == "min" || Power.low(this) || !android.animation.ValueAnimator.areAnimatorsEnabled()
+
     // Lyrics unless low-power trims them
     val lyricsActive get() = lyrics && !Power.low(this)
 
     companion object {
+        const val HOUR = 3_600_000L
+        const val BIG_MIN = 360
+        const val BIG_MAX = 760
         const val OFFSET_MIN = -8
         const val OFFSET_MAX = 24
         const val CAL_X = 80

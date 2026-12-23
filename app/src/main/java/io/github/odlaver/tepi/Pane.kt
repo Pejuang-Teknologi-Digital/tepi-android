@@ -73,8 +73,8 @@ class Pane : Page() {
         }
     }
 
-    // Never: pairing, tokens, sessions
-    private fun shareable(key: String) = !key.startsWith("pc.") && !key.contains("token") && !key.contains("session") && !key.startsWith("kulia")
+    // Never pairing, tokens, sessions, or phone history
+    private fun shareable(key: String) = PRIVATE.none { key.startsWith(it) } && !key.contains("token") && !key.contains("session")
 
     private fun exportTo(uri: Uri): Boolean = try {
         val o = JSONObject().put("tepi", 1)
@@ -111,7 +111,7 @@ class Pane : Page() {
         val i = group()
         choice(i, getString(R.string.idle_shape), listOf(
             "pill" to getString(R.string.idle_pill), "ring" to getString(R.string.idle_ring), "hide" to getString(R.string.idle_hide),
-        ), prefs.idleShape, Icon.Camera) { prefs.idleShape = it; changed() }
+        ), prefs.idleShape, Icon.Camera, getString(R.string.idle_ring_none).takeIf { prefs.idleShape == "ring" && Listener.instance?.island?.scr?.lens == false }) { prefs.idleShape = it; changed() }
         if (prefs.idleShape == "pill") toggle(i, getString(R.string.idle_eyes), getString(R.string.idle_eyes_sub), prefs.idleEyes, icon = Icon.Eye) { prefs.idleEyes = it; changed() }
 
         label(getString(R.string.look_island))
@@ -149,7 +149,8 @@ class Pane : Page() {
         choice(p, getString(R.string.panel_style), listOf(
             "attached" to getString(R.string.panel_attached), "floating" to getString(R.string.panel_floating),
         ), prefs.panelStyle, Icon.Layers) { prefs.panelStyle = it; looked() }
-        slider(p, getString(R.string.panel_width), 300, 420, prefs.widthDp, { "$it dp" }, Icon.Chevron) { prefs.widthDp = it; looked() }
+        if (big()) slider(p, getString(R.string.panel_width), Prefs.BIG_MIN, Prefs.BIG_MAX, prefs.widthBigDp, { "$it dp" }, Icon.Chevron) { prefs.widthBigDp = it; looked() }
+        else slider(p, getString(R.string.panel_width), 300, 420, prefs.widthDp, { "$it dp" }, Icon.Chevron) { prefs.widthDp = it; looked() }
         slider(p, getString(R.string.panel_radius), 12, 36, prefs.radiusDp, { "$it dp" }, Icon.Layers) { prefs.radiusDp = it; looked() }
         choice(p, getString(R.string.close_after), listOf(5, 9, 15, 30).map { it to getString(R.string.t_sec_n, it) }, prefs.closeSec, Icon.Timer) { prefs.closeSec = it }
 
@@ -206,9 +207,8 @@ class Pane : Page() {
         // Full-height cell for the tap, small dot inside
         for (c in presets) row.addView(android.widget.FrameLayout(this).apply {
             contentDescription = String.format("#%06X", c and 0xFFFFFF)
-            isFocusable = true
             background = ripple(null)
-            setOnClickListener { android.graphics.Color.colorToHSV(c, hsv); paint(false) }
+            press(14f, ink) { android.graphics.Color.colorToHSV(c, hsv); paint(false) }
             addView(android.view.View(context).apply {
                 background = android.graphics.drawable.GradientDrawable().apply { shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(c); setStroke(dpi(1f), withAlpha(ink, 50)) }
             }, android.widget.FrameLayout.LayoutParams(dpi(28f), dpi(28f), android.view.Gravity.CENTER))
@@ -233,29 +233,34 @@ class Pane : Page() {
         setSize(0, dpi(12f))
     }
 
+    private fun big() = resources.configuration.smallestScreenWidthDp >= Screen.BIG_DP
+
+    // Each screen and direction keeps its own
     private fun calibrate() {
         header(getString(R.string.calibrate))
-        val lens = hasCutout()
+        val scr = Listener.instance?.island?.scr
+        val lens = scr?.lens ?: hasCutout()
+        if (scr?.tunable == false) { note(getString(R.string.cal_turn)); return }
+        val wide = resources.displayMetrics.widthPixels > resources.displayMetrics.heightPixels
+        val at = Screen.suffix(big(), wide)
+        val turn = scr?.turn() ?: 0
+        val natural = turn == 0 || turn == 180
         note(getString(if (lens) R.string.calibrate_note else R.string.calibrate_none))
+        label(getString(if (wide) R.string.cal_wide else R.string.cal_tall))
         val g = group()
         val half = { v: Int -> (if (v > 0) "+" else "") + (if (v % 2 == 0) "${v / 2}" else "${v / 2.0}") + " dp" }
         // Without a lens the island stays centred
-        if (lens) slider(g, getString(R.string.cal_x), -Prefs.CAL_X, Prefs.CAL_X, prefs.calX, half, Icon.Chevron) { prefs.calX = it; changed() }
-        slider(g, getString(R.string.cal_y), Prefs.CAL_Y_MIN, Prefs.CAL_Y_MAX, prefs.calY, half, Icon.Pin) { prefs.calY = it; changed() }
-        if (lens) slider(g, getString(R.string.cal_size), Prefs.CAL_SIZE_MIN, Prefs.CAL_SIZE_MAX, prefs.calSize, half, Icon.Camera) { prefs.calSize = it; changed() }
+        val bar = { key: String, title: Int, min: Int, max: Int, icon: Icon -> slider(g, getString(title), min, max, prefs.cal(key, at, natural), half, icon) { prefs.set(key + at, it); changed() } }
+        if (lens) bar("cal.x", R.string.cal_x, -Prefs.CAL_X, Prefs.CAL_X, Icon.Chevron)
+        bar("cal.y", R.string.cal_y, Prefs.CAL_Y_MIN, Prefs.CAL_Y_MAX, Icon.Pin)
+        if (lens) bar("cal.size", R.string.cal_size, Prefs.CAL_SIZE_MIN, Prefs.CAL_SIZE_MAX, Icon.Camera)
         addButton(button(getString(R.string.cal_reset), false) {
-            prefs.calX = 0; prefs.calY = 0; prefs.calSize = 0; prefs.offsetDp = 0
+            for (key in listOf("cal.x", "cal.y", "cal.size")) prefs.set(key + at, 0)
             changed(); rebuild()
         }, 12f)
     }
 
     @Suppress("DEPRECATION")
-    private fun hasCutout(): Boolean = when {
-        Build.VERSION.SDK_INT >= 29 -> windowManager.defaultDisplay.cutout?.boundingRectTop?.isEmpty == false
-        Build.VERSION.SDK_INT >= 28 -> window.decorView.rootWindowInsets?.displayCutout != null
-        else -> false
-    }
-
     private fun a11y() {
         header(getString(R.string.section_a11y))
         val g = group()
@@ -351,6 +356,8 @@ class Pane : Page() {
         const val CALIBRATE = "calibrate"
         const val A11Y = "a11y"
         const val ABOUT = "about"
+        private val PRIVATE = listOf("pc.", "kulia", "hide.until", "hint.", "listener.", "otp.at", "otp.masked", "timer.", "pray.told", "class.told", "once", "update.seen", "update.last", "update.tried", "bank.", "tour.")
+
         // Island bodies: near-black, deep tones, two light ones
         private val ISLAND = intArrayOf(
             0xFF000000.toInt(), 0xFF1C1C1E.toInt(), 0xFF101830.toInt(), 0xFF0E281E.toInt(),

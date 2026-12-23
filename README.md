@@ -46,7 +46,9 @@ Tepi juga bisa dibuka dari tile di Quick Settings dan dari pintasan saat ikon Te
 
 **Pop-up tidak dobel.** Pilih siapa yang memunculkan pop-up pesan: Android (Tepi cukup tampil kecil) atau Tepi (Tepi menunjukkan aplikasi mana yang pop-up Android-nya masih nyala). Pesan yang sama dari pembaruan notifikasi, riwayat percakapan, atau aplikasi kembar hanya tampil sekali.
 
-**Layar penuh dan tablet.** Selama video atau game layar penuh, island hilang sepenuhnya dan tidak menghalangi sentuhan. Hanya panggilan masuk dan izin agen dari laptop yang tetap muncul, dan pesan yang masuk selama itu tampil bersama sesudahnya. Saat HP dimiringkan dan di tablet, island melayang di tengah atas, bukan di kamera.
+**Kapan island tampil.** Island selalu ada di tengah atas atau di kamera, di HP, tablet, dan layar lipat, tegak maupun mendatar. Ia sembunyi hanya selama sakelarnya menyala: saat aplikasi layar penuh (bawaan menyala), saat layar mendatar (bawaan mati), atau 1 jam dari menu cepat. Panggilan masuk dan izin agen dari laptop tetap muncul, dan pesan yang masuk selama itu tampil bersama sesudahnya. **Periksa Tepi** di pengaturan menyebutkan alasannya setiap kali island tidak terlihat.
+
+**Lirik di layar kunci.** Baris yang sedang dinyanyikan bisa tampil besar di layar kunci, dengan pilihan letak, ukuran, perataan, dan warna dari sampul lagu. Tepi menggambarnya langsung di layar kunci kalau Aksesibilitas menyala, atau lewat notifikasi senyap kalau tidak. Bawaannya mati; nyalakan di Aktivitas › Lirik di layar kunci.
 
 **Lainnya:**
 - kode verifikasi dari SMS, email, dan aplikasi bank muncul di island dengan tombol Salin, kecuali saat HP terkunci;
@@ -56,7 +58,7 @@ Tepi juga bisa dibuka dari tile di Quick Settings dan dari pintasan saat ikon Te
 - pemberitahuan versi baru sekali sehari, dan tombol cek pembaruan di Umum dan Tentang;
 - tur singkat saat pertama dipasang, cadangan pengaturan, dan kirim saran langsung dari Tepi;
 - terjemahan di HP lewat ML Kit dari menu seleksi teks (varian Full); di Lite, tombol Terjemahkan diteruskan ke aplikasi penerjemah yang terpasang;
-- island tetap tampil di layar kunci, tapi hanya musik, timer, dan ibadah. Isi pesan, catatan, rak, dan agenda baru terlihat setelah HP dibuka;
+- dengan Aksesibilitas, island tetap tampil di layar kunci, tapi hanya musik, timer, dan ibadah. Isi pesan, catatan, rak, agenda, dan perintah agen baru terlihat setelah HP dibuka;
 - pilihan aplikasi mana saja yang notifikasinya dibaca Tepi;
 - sakelar utama untuk mematikan semuanya sekaligus.
 
@@ -71,8 +73,8 @@ Semua izin bisa dinyalakan dari layar pertama Tepi:
 | Tampil di atas aplikasi lain | Menggambar island dan mengenali aplikasi layar penuh |
 | Akses notifikasi | Membaca lagu yang diputar, pesan masuk, dan notifikasi berprogres |
 | Autostart dan baterai | Xiaomi, Oppo, Vivo, dan Huawei menghentikan Tepi di latar tanpa ini |
-| Notifikasi (opsional) | Pemberitahuan versi baru di panel notifikasi |
-| Aksesibilitas (opsional) | Satu jendela di atas status bar supaya island bisa disentuh di sana, termasuk ketuk kamera |
+| Notifikasi (opsional) | Timer dan pengingat saat island tidak terlihat, lirik di layar kunci tanpa Aksesibilitas, dan pemberitahuan versi baru |
+| Aksesibilitas (opsional) | Satu jendela di atas status bar supaya island bisa disentuh di sana dan tampil di layar kunci, dan satu lagi untuk lirik di layar kunci kalau itu dinyalakan |
 | Alarm tepat (otomatis) | Timer dan pengingat sholat berbunyi tepat waktu saat HP tidur. Tidak perlu dinyalakan |
 
 Android 13 ke atas mengunci akses notifikasi dan aksesibilitas untuk aplikasi dari luar Play Store. Buka kuncinya di Info aplikasi › ⋮ › Izinkan setelan terbatas.
@@ -88,7 +90,7 @@ Android tidak mengizinkan aplikasi menyalakan aksesibilitasnya sendiri. Setelah 
 Butuh Tepi untuk Windows yang punya menu **HP**. Di laptop: Tepi › Pengaturan › HP › Hubungkan HP, lalu Buat kode. Di HP: Integrasi › Laptop › **Pindai QR**, arahkan ke kode QR di laptop, lalu Sambungkan. QR juga bisa dipindai dari aplikasi kamera; tanpa Google Play services, ketik alamat dan kode 12 karakter yang muncul. Laptop dan HP harus satu Wi-Fi, dan firewall Windows perlu mengizinkan Tepi di jaringan privat.
 
 Setelah tersambung:
-- permintaan izin dari agen coding di laptop bisa dijawab dari HP, dengan sidik jari untuk Izinkan;
+- permintaan izin dari agen coding di laptop bisa dijawab dari HP, dengan sidik jari untuk Izinkan. Perintah yang tidak muat di kartu tampil utuh dulu, baru tombol Izinkan ada di bawahnya;
 - pesan masuk di HP ikut tampil di Tepi laptop;
 - kode verifikasi dari SMS, email, dan aplikasi bank siap disalin di laptop;
 - berkas bisa dikirim dua arah. Dari HP, pilih **Kirim ke laptop** di menu Bagikan, ketuk **Pilih berkas** di Integrasi › Laptop, atau kirim dari Rak.
@@ -103,7 +105,7 @@ Tidak ada akun, server, atau analitik. Yang keluar dari HP hanya:
 - cek versi baru ke GitHub sekali sehari, kalau Beri tahu versi baru nyala;
 - data ke Tepi di laptop, terenkripsi AES dan ditandatangani HMAC, hanya di jaringan lokal.
 
-Layanan aksesibilitas tidak membaca isi layar. Ia hanya diberi tahu saat salah satu aplikasi bank di atas dibuka, lalu mematikan dirinya. Token dan sesi disimpan terenkripsi dengan Android Keystore. Rinciannya ada di Tepi › Tentang › Yang dibaca Tepi.
+Layanan aksesibilitas tidak membaca isi layar. Ia hanya diberi tahu saat salah satu aplikasi bank di atas dibuka, lalu mematikan dirinya. Selama lirik tampil di layar kunci, ia juga diberi tahu nama aplikasi yang terbuka di atasnya, supaya liriknya menyingkir. Token dan sesi disimpan terenkripsi dengan Android Keystore. Rinciannya ada di Tepi › Tentang › Yang dibaca Tepi.
 
 ## Build sendiri
 

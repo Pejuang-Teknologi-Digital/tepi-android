@@ -13,6 +13,7 @@ class Reads : Page() {
             Triple(R.string.perm_access, R.string.reads_access, "Access.kt"),
             Triple(R.string.perm_overlay, R.string.reads_overlay, "Island.kt"),
             Triple(R.string.lyrics_online, R.string.reads_lyrics, "Lyrics.kt"),
+            Triple(R.string.lock_lyrics, R.string.reads_lock, "LockLyrics.kt"),
             Triple(R.string.shelf, R.string.reads_shelf, "Shelf.kt"),
         )) {
             label(getString(title))

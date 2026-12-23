@@ -12,6 +12,8 @@ import android.service.quicksettings.TileService
 // Quick Settings tile: off turns Tepi on, on opens Home
 class Tile : TileService() {
     override fun onStartListening() {
+        // Opening the shade revives the listener
+        Listener.revive(this)
         val on = Prefs(this).enabled
         qsTile?.apply {
             state = if (on) QsTile.STATE_ACTIVE else QsTile.STATE_INACTIVE

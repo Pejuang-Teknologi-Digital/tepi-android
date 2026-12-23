@@ -59,13 +59,13 @@
     <string name="calibrate">Camera alignment</string>
     <string name="calibrate_sub">Line the island up with your camera</string>
     <string name="calibrate_note">Move the sliders until the circle sits exactly around the camera. The red box is where Android says the camera is.</string>
-    <string name="calibrate_none">Android reports no camera cutout on this phone, so the island always sits at the top centre. You can move it up or down.</string>
+    <string name="calibrate_none">This screen has no camera on its top edge, so the island sits at the top centre. You can move it up or down.</string>
     <string name="cal_x">Left and right</string>
     <string name="cal_y">Up and down</string>
     <string name="cal_size">Lens size</string>
     <string name="cal_reset">Reset alignment</string>
-    <string name="hide_landscape">Hide when the phone is sideways</string>
-    <string name="hide_landscape_sub">Tablets are not affected. Incoming calls and agent requests still show</string>
+    <string name="hide_landscape">Hide in landscape</string>
+    <string name="hide_landscape_sub">Applies to phones and tablets. Incoming calls and agent approvals still show</string>
     <string name="hide_fullscreen">Hide in fullscreen apps</string>
     <string name="hide_fullscreen_sub">The island disappears completely during videos and games. Incoming calls and agent requests still show</string>
     <string name="hide_fullscreen_locked">Needs Display over other apps to recognise fullscreen</string>
@@ -119,9 +119,9 @@
     <string name="tour3_title">Make it yours</string>
     <string name="tour3_body">Choose how Tepi looks when nothing is happening. You can change this, the glass, and the colours later in Appearance.</string>
     <string name="tour4_title">Fits your camera</string>
-    <string name="tour4_body">If the island doesn\'t line up with your camera, open Camera alignment and move it until it fits.</string>
+    <string name="tour4_body">If the island doesn\'t line up with your camera, open Camera alignment and move it until it fits. On tablets and in landscape, the island sits at the top centre.</string>
     <string name="tour5_title">Works with your laptop</string>
-    <string name="tour5_body">With Tepi for Windows, answer coding agents, copy codes, and send files between phone and laptop. Connect from Integrations, Laptop.</string>
+    <string name="tour5_body">With Tepi for Windows, answer coding agents, copy codes, and send files between phone and laptop. Connect from Connections, Laptop.</string>
     <string name="tour6_title">Light by design</string>
     <string name="tour6_body">No account, no ads, no analytics. Tepi draws nothing while idle and only needs the permissions on the next screen.</string>
     <string name="update_channel">Tepi updates</string>
@@ -134,14 +134,19 @@
     <string name="update_notify_sub">Checks GitHub once a day, shows it in the island and the notification shade</string>
     <string name="update_check">Check for updates</string>
     <string-array name="whats_new">
-        <item>Sideways and on tablets, the island floats exactly at the top centre</item>
+        <item>The island shows on phones, tablets, and foldables, in portrait and landscape. It hides only while a hide switch is on</item>
+        <item>Lyrics on the lock screen: the line being sung, in large text. Turn it on under Activities</item>
+        <item>Check Tepi says why the island shows or hides, and which permission is missing</item>
+        <item>The panel follows your finger as you pull, and you can cancel halfway</item>
+        <item>Home uses two columns on tablets and in landscape</item>
+        <item>Timers and reminders still notify you after Android stops Tepi</item>
+        <item>The lock screen shows no agent commands, file names, or reminder text</item>
+        <item>Uses less battery: a timer is drawn once a second, and music bars rest after 6 seconds</item>
         <item>During fullscreen videos and games the island disappears completely and your touches reach the app. Messages wait and show together afterwards</item>
         <item>Timers and prayer reminders ring on time even while the phone sleeps</item>
         <item>Verification codes appear in the island with a Copy button</item>
         <item>The island responds to your touch, and tabs slide with your finger</item>
         <item>Choose your own island and accent colours, Liquid glass gets a light along its edge, and the island opens as a preview while you change the look</item>
-        <item>Lighter on the battery: no drawing while the screen is off, and the laptop link rests after two minutes</item>
-        <item>The island grows out of the camera and settles back without a pop</item>
         <item>Choose how Tepi looks when idle: a pill around the camera, a battery ring, or hidden</item>
         <item>Liquid glass and Frost, opacity, theme, and accent colours, including one from the song cover</item>
         <item>Camera alignment to line the island up with your camera</item>

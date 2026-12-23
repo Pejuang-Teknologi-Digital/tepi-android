@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tab_quick">Quick controls</string>
+    <string name="tab_agents">Agents on the laptop</string>
+    <string name="perm_notify">Notifications</string>
+    <string name="perm_notify_sub">Timers, prayer times, and reminders appear even after Android stops Tepi</string>
+    <string name="practice">Gesture practice</string>
+    <string name="find">Search settings</string>
+</resources>

@@ -27,20 +27,29 @@ import javax.crypto.spec.IvParameterSpec
 import javax.crypto.spec.PBEKeySpec
 import javax.crypto.spec.SecretKeySpec
 
-class AgentAsk(val id: Int, val agent: String, val project: String, val tool: String, val key: String, val note: String, val detail: String, val flags: List<String>, val truncated: Boolean)
+// brief: key is whole; cut: detail isn't
+class AgentAsk(val id: Int, val agent: String, val project: String, val tool: String, val key: String, val note: String, val detail: String, val flags: List<String>, val brief: Boolean, val cut: Boolean)
 class AgentRun(val project: String, val state: String, val activity: String)
 
 // Tepi on the laptop over the LAN; see src/Phone.cs
 class Pc(private val context: Context, private val vault: Vault, private val prefs: Prefs, private val changed: () -> Unit) {
     private val main = Handler(Looper.getMainLooper())
     private val rng = SecureRandom()
-    @Volatile private var running = false
+    // Guards the poll thread and its state
+    @Suppress("PLATFORM_CLASS_MAPPED_TO_KOTLIN")
+    private val gate = Object()
+    @Volatile private var on = false
+    @Volatile private var epoch = 0
     private var thread: Thread? = null
+    private var poll: HttpURLConnection? = null
+    private var lit = false
     // One sender: pushes keep their order
     private val out = Executors.newSingleThreadExecutor()
     private val files = Executors.newSingleThreadExecutor()
     private val iconsSent = HashSet<String>()
-    private val pulled = HashSet<Int>()
+    // Offers by id|name|size; taken guards both
+    private val taken = HashSet<String>()
+    private val tries = HashMap<String, Int>()
     @Volatile private var lastLevel = -1
     @Volatile private var lastCharging = false
 
@@ -56,9 +65,9 @@ class Pc(private val context: Context, private val vault: Vault, private val pre
 
     val host get() = prefs.str("pc.host", "")
     val name get() = prefs.str("pc.name", "")
-    val paired get() = vault.get("pc.key") != null && host.isNotEmpty()
+    val paired get() = vault.has("pc.key") && host.isNotEmpty()
     // Off with the master switch
-    val linked get() = running && paired
+    val linked get() = on && paired
     var sendNotifs: Boolean
         get() = prefs.bool("pc.notifs", true)
         set(v) = prefs.set("pc.notifs", v)
@@ -101,7 +110,7 @@ class Pc(private val context: Context, private val vault: Vault, private val pre
     }
 
     // Signed, sealed POST; null on any failure
-    private fun call(k: ByteArray, host: String, path: String, body: JSONObject, timeout: Int = 8000): JSONObject? {
+    private fun call(k: ByteArray, host: String, path: String, body: JSONObject, timeout: Int = 8000, gen: Int = 0): JSONObject? {
         return try {
             val text = seal(k, body.toString())
             val time = System.currentTimeMillis().toString()
@@ -114,8 +123,12 @@ class Pc(private val context: Context, private val vault: Vault, private val pre
             c.setRequestProperty("X-Tepi-Time", time)
             c.setRequestProperty("X-Tepi-Nonce", nonce)
             c.setRequestProperty("X-Tepi-Mac", mac(k, "POST\n$path\n$time\n$nonce\n$text"))
+            // Long poll only: stop() cuts it
+            if (gen > 0) synchronized(gate) { if (gen != epoch) return null; poll = c }
             c.outputStream.use { it.write(text.toByteArray()) }
             try {
+                // Stopped while connecting: nothing was cut
+                if (gen > 0 && gen != epoch) return null
                 if (c.responseCode != 200) return null
                 val reply = c.inputStream.use { it.readBytes().toString(Charsets.US_ASCII) }
                 val got = c.getHeaderField("X-Tepi-Mac") ?: return null
@@ -166,7 +179,8 @@ class Pc(private val context: Context, private val vault: Vault, private val pre
         prefs.set("pc.name", "")
         shareTarget(false)
         synchronized(iconsSent) { iconsSent.clear() }
-        asks = emptyList(); runs = emptyList(); online = false
+        synchronized(taken) { taken.clear(); tries.clear() }
+        asks = emptyList(); runs = emptyList()
         main.post { changed() }
     }
 
@@ -179,41 +193,78 @@ class Pc(private val context: Context, private val vault: Vault, private val pre
     }
 
     fun start() {
-        if (running || !paired) return
-        running = true
+        if (!paired) return
+        synchronized(gate) {
+            if (on) return
+            on = true
+            epoch++
+            // A thread still leaving takes over
+            if (thread == null) thread = Thread({ serve() }, "pc").apply { isDaemon = true; start() }
+        }
         shareTarget(true)
-        thread = Thread({ loop() }, "pc").apply { isDaemon = true; start() }
     }
 
     fun stop() {
-        running = false
-        online = false
-        thread?.interrupt()
-        thread = null
+        synchronized(gate) {
+            on = false
+            epoch++
+            online = false
+            thread?.interrupt()
+            // Closing a socket can block
+            poll?.let { c -> Thread({ c.disconnect() }, "cut").start() }
+            poll = null
+        }
     }
 
-    private fun loop() {
+    // Screen lit: poll now, skip any pause
+    fun wake() {
+        synchronized(gate) { lit = true; gate.notifyAll() }
+    }
+
+    // The one poll thread, across quick restarts
+    private fun serve() {
+        while (true) {
+            val gen = synchronized(gate) {
+                if (!on) { thread = null; return }
+                // Left over from the last stop
+                Thread.interrupted()
+                epoch
+            }
+            try { loop(gen) } catch (_: InterruptedException) { }
+        }
+    }
+
+    // True on change; old epochs never write
+    private fun mark(gen: Int, up: Boolean): Boolean = synchronized(gate) {
+        if (gen != epoch || online == up) false else { online = up; true }
+    }
+
+    private fun loop(gen: Int) {
         var since = -1
         var fails = 0
-        while (running) {
+        while (gen == epoch) {
             // Nothing can be shown; let Wi-Fi sleep
-            if (Power.idle(120_000L)) {
-                try { Thread.sleep(5000) } catch (_: InterruptedException) { break }
-                continue
+            synchronized(gate) {
+                while (gen == epoch && Power.idle(120_000L)) gate.wait()
+                lit = false
             }
-            val k = key() ?: break
-            val r = call(k, host, "/phone/events", JSONObject().put("since", since), 32000)
+            val k = key()
+            if (k == null) {
+                synchronized(gate) { if (gen == epoch) { on = false; online = false } }
+                return
+            }
+            val r = call(k, host, "/phone/events", JSONObject().put("since", since), 32000, gen)
             if (r == null) {
                 fails++
-                if (online) { online = false; main.post { changed() } }
+                if (mark(gen, false)) main.post { changed() }
                 // Slower retries when saving power
-                val wait = when { fails < 3 -> 3000L; Power.low(prefs) || !Power.screenOn -> 60_000L; else -> 15_000L }
-                try { Thread.sleep(wait) } catch (_: InterruptedException) { break }
+                val pause = when { fails < 3 -> 3000L; Power.low(prefs) || !Power.screenOn -> 60_000L; else -> 15_000L }
+                synchronized(gate) { if (gen == epoch && !lit) gate.wait(pause) }
                 continue
             }
+            if (gen != epoch) return
             // Back in reach: battery again
-            if (!online && lastLevel >= 0) send(JSONObject().put("battery", JSONObject().put("level", lastLevel).put("charging", lastCharging)))
-            online = true
+            if (mark(gen, true) && lastLevel >= 0) send(JSONObject().put("battery", JSONObject().put("level", lastLevel).put("charging", lastCharging)))
             fails = 0
             since = r.optInt("v", since)
             val s = r.optJSONObject("s") ?: JSONObject()
@@ -221,23 +272,49 @@ class Pc(private val context: Context, private val vault: Vault, private val pre
             val newAsks = (0 until a.length()).map { i ->
                 val o = a.getJSONObject(i)
                 val fl = o.optJSONArray("flags")
-                AgentAsk(o.optInt("id"), o.optString("agent"), o.optString("project"), o.optString("tool"), o.optString("key"), o.optString("note"),
-                    o.optString("detail"), if (fl == null) emptyList() else (0 until fl.length()).map { fl.optString(it) }, o.optBoolean("truncated"))
+                val long = o.optBoolean("truncated")
+                val short = o.optString("key")
+                val full = o.optString("detail")
+                // Before 2.6.6 laptops sent a summary
+                val brief = !long && (o.has("cut") || full.isEmpty() || full == short)
+                AgentAsk(o.optInt("id"), o.optString("agent"), o.optString("project"), o.optString("tool"), short, o.optString("note"),
+                    full, if (fl == null) emptyList() else (0 until fl.length()).map { fl.optString(it) }, brief, o.optBoolean("cut", long))
             }
             val ss = s.optJSONArray("sessions") ?: JSONArray()
             val newRuns = (0 until ss.length()).map { i -> ss.getJSONObject(i).let { AgentRun(it.optString("project"), it.optString("state"), it.optString("activity")) } }
-            main.post { asks = newAsks; runs = newRuns; changed() }
-            val offers = r.optJSONArray("o") ?: JSONArray()
-            for (i in 0 until offers.length()) {
-                val o = offers.getJSONObject(i)
-                val id = o.optInt("id")
-                if (synchronized(pulled) { pulled.add(id) }) files.execute { pull(id, o.optString("name"), o.optLong("size")) }
-            }
+            main.post { if (gen == epoch) { asks = newAsks; runs = newRuns; changed() } }
+            offers(r.optJSONArray("o") ?: JSONArray())
         }
     }
 
-    fun decide(id: Int, decision: String) {
-        out.execute { key()?.let { call(it, host, "/phone/decide", JSONObject().put("id", id).put("decision", decision)) } }
+    // New offers start once, withdrawn ones go
+    private fun offers(list: JSONArray) {
+        val all = (0 until list.length()).map { list.getJSONObject(it) }.associateBy { "${it.optInt("id")}|${it.optString("name")}|${it.optLong("size")}" }
+        val fresh = synchronized(taken) {
+            taken.retainAll(all.keys)
+            tries.keys.retainAll(all.keys)
+            all.filterKeys { taken.add(it) }
+        }
+        for ((offer, o) in fresh) files.execute { pull(offer, o.optInt("id"), o.optString("name"), o.optLong("size")) }
+    }
+
+    // Up to three tries, one per answer
+    private fun failed(offer: String, name: String) {
+        val last = synchronized(taken) {
+            if (offer !in taken) return
+            val n = (tries[offer] ?: 0) + 1
+            tries[offer] = n
+            if (n < 3) taken.remove(offer)
+            n == 3
+        }
+        if (last) main.post { onFile?.invoke(name, null) }
+    }
+
+    // seen: the whole request was on screen
+    fun decide(id: Int, decision: String, seen: Boolean = false) {
+        val body = JSONObject().put("id", id).put("decision", decision)
+        if (seen) body.put("seen", "all")
+        out.execute { key()?.let { call(it, host, "/phone/decide", body) } }
         asks = asks.filterNot { it.id == id }
         changed()
     }
@@ -245,7 +322,8 @@ class Pc(private val context: Context, private val vault: Vault, private val pre
     // Fire and forget; dropped while away
     private fun send(body: JSONObject) {
         if (!linked) return
-        out.execute { key()?.let { call(it, host, "/phone/push", body) } }
+        val gen = epoch
+        out.execute { if (gen == epoch) key()?.let { call(it, host, "/phone/push", body) } }
     }
 
     // Every 5%, plug changes, and the low end
@@ -315,21 +393,21 @@ class Pc(private val context: Context, private val vault: Vault, private val pre
     }
 
     // Android 8 and 9: into the shelf
-    private fun pullOld(k: ByteArray, id: Int, name: String, size: Long) {
+    private fun pullOld(k: ByteArray, offer: String, id: Int, name: String, size: Long) {
         val dir = java.io.File(context.cacheDir, "in").apply { mkdirs() }
         val tmp = java.io.File(dir, name.ifEmpty { "berkas" }.replace('/', '_'))
         val ok = try { tmp.outputStream().use { fetch(k, id, size, it) } } catch (_: Exception) { false }
         val shelf = Shelf(context)
         val uri = if (ok && shelf.addFile(Uri.fromFile(tmp))) shelf.all().maxByOrNull { it.id }?.let { shelf.uriOf(it) } else null
         tmp.delete()
-        main.post { onFile?.invoke(name, uri) }
+        if (uri != null) main.post { onFile?.invoke(name, uri) } else failed(offer, name)
     }
 
     // Laptop to phone: into Download/Tepi
-    private fun pull(id: Int, name: String, size: Long) {
+    private fun pull(offer: String, id: Int, name: String, size: Long) {
         val k = key() ?: return
         if (size > MAX) return
-        if (Build.VERSION.SDK_INT < 29) { pullOld(k, id, name, size); return }
+        if (Build.VERSION.SDK_INT < 29) { pullOld(k, offer, id, name, size); return }
         val values = ContentValues().apply {
             put(MediaStore.Downloads.DISPLAY_NAME, name.ifEmpty { "berkas" })
             put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/Tepi")
@@ -337,17 +415,16 @@ class Pc(private val context: Context, private val vault: Vault, private val pre
         }
         val res = context.contentResolver
         val uri = try { res.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) } catch (_: Exception) { null }
-        if (uri == null) { main.post { onFile?.invoke(name, null) }; return }
+        if (uri == null) { failed(offer, name); return }
         var ok = false
         try {
             res.openOutputStream(uri)?.use { os -> ok = fetch(k, id, size, os) }
+            if (ok) res.update(uri, ContentValues().apply { put(MediaStore.Downloads.IS_PENDING, 0) }, null, null)
         } catch (_: Exception) { ok = false }
-        if (ok) {
-            res.update(uri, ContentValues().apply { put(MediaStore.Downloads.IS_PENDING, 0) }, null, null)
-            main.post { onFile?.invoke(name, uri) }
-        } else {
+        if (ok) main.post { onFile?.invoke(name, uri) }
+        else {
             try { res.delete(uri, null, null) } catch (_: Exception) { }
-            main.post { onFile?.invoke(name, null) }
+            failed(offer, name)
         }
     }
 

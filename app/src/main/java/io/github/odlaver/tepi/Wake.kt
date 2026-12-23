@@ -10,16 +10,21 @@ import android.os.Build
 // Handler delays stop while the phone sleeps; alarms do not
 class Wake : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {
-        Listener.instance?.woke()
+        val l = Listener.instance
+        if (l != null) { l.woke(); return }
+        Missed.tell(c, i.getIntExtra(SLOT, 0))
+        Listener.revive(c)
     }
 
     companion object {
         const val TIMER = 1
         const val ONCE = 2
         const val PRAY = 3
+        const val CLASS = 4
+        private const val SLOT = "slot"
 
         private fun pi(c: Context, slot: Int, create: Boolean): PendingIntent? = PendingIntent.getBroadcast(
-            c, slot, Intent(c, Wake::class.java),
+            c, slot, Intent(c, Wake::class.java).putExtra(SLOT, slot),
             PendingIntent.FLAG_IMMUTABLE or if (create) PendingIntent.FLAG_UPDATE_CURRENT else PendingIntent.FLAG_NO_CREATE,
         )
 

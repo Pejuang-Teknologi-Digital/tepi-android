@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tab_quick">Kontrol cepat</string>
+    <string name="tab_agents">Agen di laptop</string>
+    <string name="perm_notify">Notifikasi</string>
+    <string name="perm_notify_sub">Timer, waktu sholat, dan pengingat tetap muncul walau Android menghentikan Tepi</string>
+    <string name="practice">Latihan gestur</string>
+    <string name="find">Cari setelan</string>
+</resources>

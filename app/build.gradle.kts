@@ -13,8 +13,13 @@ android {
         applicationId = "io.github.odlaver.tepi"
         minSdk = 26
         targetSdk = 36
-        versionCode = 28
-        versionName = "2.6.0.1"
+        versionCode = 29
+        versionName = "2.6.0.2"
+    }
+
+    // Only the languages Tepi speaks
+    androidResources {
+        localeFilters += listOf("en", "in")
     }
 
     // Lite has no native code, runs anywhere

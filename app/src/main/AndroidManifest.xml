@@ -10,6 +10,8 @@
     <!-- Timers and prayer reminders on time while asleep -->
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+    <!-- Lyrics as a Live Update, off until chosen -->
+    <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
 
     <!-- App list for the notification filter; translator for Lite -->
     <queries>
@@ -69,6 +71,12 @@
             android:theme="@style/Tepi.Hop" />
 
         <activity
+            android:name=".Request"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:taskAffinity="" />
+
+        <activity
             android:name=".Apps"
             android:exported="false" />
 
@@ -85,6 +93,10 @@
             android:exported="false" />
 
         <activity
+            android:name=".Check"
+            android:exported="false" />
+
+        <activity
             android:name=".Tour"
             android:exported="false"
             android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
@@ -92,6 +104,15 @@
         <activity
             android:name=".Reads"
             android:exported="false" />
+
+        <activity
+            android:name=".Practice"
+            android:exported="false" />
+
+        <activity
+            android:name=".Find"
+            android:exported="false"
+            android:windowSoftInputMode="stateVisible|adjustResize" />
 
         <activity
             android:name=".SendActivity"

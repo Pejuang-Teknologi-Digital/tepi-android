@@ -59,13 +59,13 @@
     <string name="calibrate">Penyelaras kamera</string>
     <string name="calibrate_sub">Paskan island dengan kamera HP</string>
     <string name="calibrate_note">Geser sampai lingkaran pas mengelilingi kamera. Kotak merah adalah posisi kamera menurut Android.</string>
-    <string name="calibrate_none">Android tidak melaporkan lubang kamera di HP ini, jadi island selalu di tengah atas. Kamu bisa menggesernya naik atau turun.</string>
+    <string name="calibrate_none">Layar ini tidak punya kamera di tepi atas, jadi island duduk di tengah atas. Kamu bisa menggesernya naik atau turun.</string>
     <string name="cal_x">Kiri dan kanan</string>
     <string name="cal_y">Atas dan bawah</string>
     <string name="cal_size">Ukuran lensa</string>
     <string name="cal_reset">Kembalikan posisi</string>
-    <string name="hide_landscape">Sembunyi saat HP dimiringkan</string>
-    <string name="hide_landscape_sub">Tablet tidak terpengaruh. Panggilan masuk dan izin agen tetap tampil</string>
+    <string name="hide_landscape">Sembunyi saat layar mendatar</string>
+    <string name="hide_landscape_sub">Berlaku di HP dan tablet. Panggilan masuk dan izin agen tetap tampil</string>
     <string name="hide_fullscreen">Sembunyi di aplikasi layar penuh</string>
     <string name="hide_fullscreen_sub">Island hilang sepenuhnya selama video dan game. Panggilan masuk dan izin agen tetap tampil</string>
     <string name="hide_fullscreen_locked">Butuh izin Tampil di atas aplikasi lain untuk mengenali layar penuh</string>
@@ -119,7 +119,7 @@
     <string name="tour3_title">Atur sesukamu</string>
     <string name="tour3_body">Pilih bentuk Tepi saat tidak ada apa-apa. Pilihan ini, kaca, dan warnanya bisa diganti nanti di Tampilan.</string>
     <string name="tour4_title">Pas dengan kamera</string>
-    <string name="tour4_body">Kalau island tidak pas dengan kamera, buka Penyelaras kamera lalu geser sampai cocok.</string>
+    <string name="tour4_body">Kalau island tidak pas dengan kamera, buka Penyelaras kamera lalu geser sampai cocok. Di tablet dan layar mendatar, island duduk di tengah atas.</string>
     <string name="tour5_title">Nyambung ke laptop</string>
     <string name="tour5_body">Bersama Tepi untuk Windows, jawab agent coding, salin kode, dan kirim berkas antara HP dan laptop. Sambungkan dari Integrasi, Laptop.</string>
     <string name="tour6_title">Ringan sejak awal</string>
@@ -134,14 +134,19 @@
     <string name="update_notify_sub">Cek GitHub sekali sehari, tampil di island dan panel notifikasi</string>
     <string name="update_check">Cek pembaruan</string>
     <string-array name="whats_new">
-        <item>Saat HP dimiringkan dan di tablet, island melayang tepat di tengah atas</item>
+        <item>Island tampil di HP, tablet, dan layar lipat, tegak maupun mendatar. Ia sembunyi hanya selama sakelar sembunyinya menyala</item>
+        <item>Lirik di layar kunci: baris yang sedang dinyanyikan tampil besar. Nyalakan dari Aktivitas</item>
+        <item>Periksa Tepi menyebutkan kenapa island tampil atau sembunyi, dan izin mana yang kurang</item>
+        <item>Panel mengikuti jari saat ditarik, dan bisa dibatalkan di tengah jalan</item>
+        <item>Beranda memakai dua kolom di tablet dan layar mendatar</item>
+        <item>Timer dan pengingat tetap memberi tahu walau Android menghentikan Tepi</item>
+        <item>Layar kunci tidak menampilkan perintah agen, nama berkas, atau isi pengingat</item>
+        <item>Lebih hemat baterai: timer digambar sekali per detik, dan batang musik diam setelah 6 detik</item>
         <item>Selama video dan game layar penuh, island hilang sepenuhnya dan sentuhanmu sampai ke aplikasi. Pesan menunggu dan muncul bersama sesudahnya</item>
         <item>Timer dan pengingat sholat berbunyi tepat waktu walau HP sedang tidur</item>
         <item>Kode verifikasi muncul di island dengan tombol Salin</item>
         <item>Island merespons sentuhan, dan tab bergeser mengikuti jari</item>
         <item>Warna island dan aksen bisa dipilih sendiri, kaca Liquid punya kilau di tepinya, dan island terbuka sebagai pratinjau saat kamu mengubah tampilan</item>
-        <item>Lebih hemat baterai: tidak menggambar saat layar mati, dan sambungan laptop istirahat setelah dua menit</item>
-        <item>Island tumbuh dari kamera dan kembali tanpa hilang mendadak</item>
         <item>Pilih bentuk Tepi saat diam: pil di sekitar kamera, cincin baterai, atau sembunyi</item>
         <item>Kaca Liquid dan Frost, kepekatan, tema, dan warna aksen, termasuk dari sampul lagu</item>
         <item>Penyelaras kamera supaya island pas dengan kamera HP</item>

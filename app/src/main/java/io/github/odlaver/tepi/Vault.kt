@@ -5,6 +5,7 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
 import java.security.KeyStore
+import java.util.concurrent.ConcurrentHashMap
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -13,6 +14,11 @@ import javax.crypto.spec.GCMParameterSpec
 // Secrets sealed by a key that never leaves the Keystore
 class Vault(context: Context) {
     private val sp = context.getSharedPreferences("vault", Context.MODE_PRIVATE)
+
+    // Keystore is slow: ask once per name
+    private val held = ConcurrentHashMap<String, Boolean>()
+
+    fun has(name: String) = held.getOrPut(name) { get(name) != null }
 
     private fun key(): SecretKey {
         val ks = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
@@ -27,11 +33,12 @@ class Vault(context: Context) {
     }
 
     fun put(name: String, value: String?) {
-        if (value.isNullOrEmpty()) { sp.edit().remove(name).apply(); return }
+        if (value.isNullOrEmpty()) { sp.edit().remove(name).apply(); held[name] = false; return }
         val c = Cipher.getInstance("AES/GCM/NoPadding")
         c.init(Cipher.ENCRYPT_MODE, key())
         val sealed = c.iv + c.doFinal(value.toByteArray(Charsets.UTF_8))
         sp.edit().putString(name, Base64.encodeToString(sealed, Base64.NO_WRAP)).apply()
+        held[name] = true
     }
 
     fun get(name: String): String? {

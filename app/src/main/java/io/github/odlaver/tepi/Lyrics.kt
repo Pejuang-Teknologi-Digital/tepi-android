@@ -7,96 +7,163 @@ import android.util.Log
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 import java.text.Normalizer
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
 class LyricLine(val atMs: Long, val text: String)
 
-// Synced lines; empty when none found
-class SongLyrics(val key: String, val lines: List<LyricLine>) {
-    // Last line at or before pos
-    fun indexAt(posMs: Long): Int {
-        var lo = 0
-        var hi = lines.size - 1
-        var found = -1
-        while (lo <= hi) {
-            val mid = (lo + hi) ushr 1
-            if (lines[mid].atMs <= posMs) { found = mid; lo = mid + 1 } else hi = mid - 1
+enum class LyricKind { Synced, Plain, Instrumental, None }
+
+// failed: the network, not the song
+class SongLyrics(val key: String, val lines: List<LyricLine>, val kind: LyricKind, val failed: Boolean = false) {
+    companion object {
+        // Last line at or before pos
+        fun at(lines: List<LyricLine>, posMs: Long): Int {
+            var lo = 0
+            var hi = lines.size - 1
+            var found = -1
+            while (lo <= hi) {
+                val mid = (lo + hi) ushr 1
+                if (lines[mid].atMs <= posMs) { found = mid; lo = mid + 1 } else hi = mid - 1
+            }
+            return found
         }
-        return found
     }
 }
 
 // LRCLIB first, NetEase fallback, disk cache
 class Lyrics(private val cacheDir: File) {
-    private val worker = Executors.newSingleThreadExecutor()
+    // A skipped song never holds the next
+    private val worker = Executors.newCachedThreadPool()
     private val main = Handler(Looper.getMainLooper())
-    private val failedAt = HashMap<String, Long>()
-    private var backoffMs = 10_000L
+    private val failedAt = ConcurrentHashMap<String, Long>()
+    @Volatile private var backoffMs = 10_000L
+    @Volatile private var latest = 0
 
     fun load(rawTitle: String, rawArtist: String, durationMs: Long, online: Boolean, done: (SongLyrics) -> Unit) {
         val (title, artist) = clean(rawTitle, rawArtist)
         val key = "$artist|$title".lowercase()
+        val me = ++latest
         worker.execute {
-            val lines = try {
-                fetch(key, title, artist, (durationMs / 1000.0).roundToInt(), online)
+            val got = try {
+                fetch(me, key, title, artist, (durationMs / 1000.0).roundToInt(), online)
             } catch (e: Exception) {
-                Log.w(TAG, "lyrics '$artist - $title': ${e.message}")
+                if (me != latest) return@execute
+                Log.w(TAG, "lyrics: ${e.message}")
+                if (failedAt.size > 100) failedAt.clear()
                 failedAt[key] = SystemClock.elapsedRealtime()
                 backoffMs = (backoffMs * 2).coerceAtMost(120_000L)
-                emptyList()
+                none(key, failed = true)
             }
-            main.post { done(SongLyrics(key, lines)) }
+            main.post { done(got) }
         }
     }
 
-    private fun fetch(key: String, title: String, artist: String, dur: Int, online: Boolean): List<LyricLine> {
+    private fun none(key: String, kind: LyricKind = LyricKind.None, failed: Boolean = false) = SongLyrics(key, emptyList(), kind, failed)
+
+    // Disk cache; used files live longest
+    private fun kept(key: String, dur: Int): SongLyrics? {
+        val now = System.currentTimeMillis()
         val file = File(cacheDir, hash(key) + ".lrc")
-        if (file.exists()) return parse(file.readText())
-        if (!online || title.isEmpty()) return emptyList()
+        if (file.exists()) {
+            val lines = parse(file.readText())
+            if (lines.isNotEmpty()) { file.setLastModified(now); return SongLyrics(key, lines, LyricKind.Synced) }
+        }
+        // A video cut must not silence the album
+        val miss = File(cacheDir, hash("$key|$dur") + ".none")
+        if (!miss.exists()) return null
+        if (now - miss.lastModified() !in 0..NONE_MS) { miss.delete(); return null }
+        val kind = miss.readText().trim()
+        return none(key, LyricKind.values().firstOrNull { it.name == kind } ?: LyricKind.None)
+    }
+
+    // Whole file or none
+    private fun keep(key: String, ext: String, text: String) {
+        val tmp = File(cacheDir, hash(key) + ".tmp")
+        try {
+            cacheDir.mkdirs()
+            tmp.writeText(text)
+            tmp.renameTo(File(cacheDir, hash(key) + ext))
+        } catch (_: IOException) {
+            tmp.delete()
+            return
+        }
+        val all = cacheDir.listFiles() ?: return
+        if (all.size > MAX_FILES) all.sortedBy { it.lastModified() }.take(all.size - MAX_FILES).forEach { it.delete() }
+    }
+
+    private fun fetch(me: Int, key: String, title: String, artist: String, dur: Int, online: Boolean): SongLyrics {
+        kept(key, dur)?.let { return it }
+        // Without a length nothing can match
+        if (!online || title.isEmpty() || dur <= 0) return none(key)
         val failed = failedAt[key]
-        if (failed != null && SystemClock.elapsedRealtime() - failed < backoffMs) return emptyList()
+        if (failed != null && SystemClock.elapsedRealtime() - failed < backoffMs) return none(key, failed = true)
+        // Fast skips never reach the network
+        Thread.sleep(SKIM_MS)
 
         var lrc: String? = null
         var down: Exception? = null
+        var kind = LyricKind.None
         val q = "track_name=" + enc(title) + if (artist.isNotEmpty()) "&artist_name=" + enc(artist) else ""
         try {
             if (artist.isNotEmpty()) {
-                val exact = ask("https://lrclib.net/api/get?$q&duration=$dur")
-                if (exact is JSONObject) lrc = synced(exact)
+                val exact = ask(me, "https://lrclib.net/api/get?$q&duration=$dur")
+                if (exact is JSONObject) { lrc = synced(exact); if (lrc == null) kind = kindOf(exact) }
             }
             // Spotify suffixes and artist lists miss
             val short = "track_name=" + enc(base(title)) + if (artist.isNotEmpty()) "&artist_name=" + enc(lead(artist)) else ""
             for (url in listOf("https://lrclib.net/api/search?$q", "https://lrclib.net/api/search?$short", "https://lrclib.net/api/search?q=" + enc("$artist $title".trim()))) {
-                if (lrc != null) break
-                lrc = best(ask(url) as? JSONArray, dur)
+                if (lrc != null || kind == LyricKind.Instrumental) break
+                val list = ask(me, url) as? JSONArray
+                lrc = best(list, dur)
+                if (lrc == null && kind == LyricKind.None) kind = near(list, dur)
             }
         } catch (e: Exception) {
             down = e
         }
         // LRCLIB busy or unsynced: NetEase
-        if (lrc == null) {
+        if (lrc == null && kind != LyricKind.Instrumental) {
             try {
-                lrc = netEase(title, artist, dur)
+                lrc = netEase(me, title, artist, dur)
             } catch (e: Exception) {
-                if (down != null) throw Exception("${down.message}; ${e.message}")
+                down = if (down != null) Exception("${down.message}; ${e.message}") else e
             }
         }
+        // Only a real answer is remembered
         if (lrc == null && down != null) throw down
         backoffMs = 10_000L
-        if (lrc == null) return emptyList()
-        cacheDir.mkdirs()
-        file.writeText(lrc)
-        return parse(lrc)
+        failedAt.remove(key)
+        val lines = lrc?.let { parse(it) }.orEmpty()
+        if (lrc == null || lines.isEmpty()) { keep("$key|$dur", ".none", kind.name); return none(key, kind) }
+        keep(key, ".lrc", lrc)
+        return SongLyrics(key, lines, LyricKind.Synced)
     }
 
-    private fun ask(url: String): Any? {
-        val (status, body) = get(url, longArrayOf(1000))
+    private fun kindOf(item: JSONObject) = when {
+        item.optBoolean("instrumental") -> LyricKind.Instrumental
+        !item.isNull("plainLyrics") && item.optString("plainLyrics").isNotBlank() -> LyricKind.Plain
+        else -> LyricKind.None
+    }
+
+    // Same length, so the same recording
+    private fun near(items: JSONArray?, dur: Int): LyricKind {
+        if (items == null) return LyricKind.None
+        for (i in 0 until items.length()) {
+            val item = items.optJSONObject(i) ?: continue
+            if (abs(item.optDouble("duration", -99.0) - dur) <= 2) kindOf(item).let { if (it != LyricKind.None) return it }
+        }
+        return LyricKind.None
+    }
+
+    private fun ask(me: Int, url: String): Any? {
+        val (status, body) = get(me, url, longArrayOf(1000))
         if (status == 404 || status == 400) return null
         if (status !in 200..299) throw Exception("LRCLIB $status")
         val t = body.trim()
@@ -104,14 +171,14 @@ class Lyrics(private val cacheDir: File) {
     }
 
     // Overload bursts pass in seconds: retry
-    private fun get(url: String, retryMs: LongArray): Pair<Int, String> {
-        var r = send(url)
+    private fun get(me: Int, url: String, retryMs: LongArray): Pair<Int, String> {
         var i = 0
-        while (i < retryMs.size && (r.first == 0 || r.first == 429 || r.first >= 500)) {
+        while (true) {
+            if (me != latest) throw IOException("skipped")
+            val r = send(url)
+            if (i >= retryMs.size || (r.first != 0 && r.first != 429 && r.first < 500)) return r
             Thread.sleep(retryMs[i++])
-            r = send(url)
         }
-        return r
     }
 
     private fun send(url: String): Pair<Int, String> {
@@ -141,10 +208,10 @@ class Lyrics(private val cacheDir: File) {
     }
 
     // Same song: artist, title, length agree
-    private fun netEase(title: String, artist: String, dur: Int): String? {
+    private fun netEase(me: Int, title: String, artist: String, dur: Int): String? {
         if (artist.isEmpty()) return null
         val retry = longArrayOf(1000, 2500)
-        var r = get("https://music.163.com/api/search/get?s=" + enc(lead(artist) + " " + base(title)) + "&type=1&limit=10", retry)
+        var r = get(me, "https://music.163.com/api/search/get?s=" + enc(lead(artist) + " " + base(title)) + "&type=1&limit=10", retry)
         if (r.first !in 200..299) throw Exception("NetEase ${r.first}")
         val songs = JSONObject(r.second).optJSONObject("result")?.optJSONArray("songs") ?: return null
         val want = bare(title)
@@ -165,7 +232,7 @@ class Lyrics(private val cacheDir: File) {
             if (same && gap < bestGap) { bestGap = gap; id = s.optLong("id") }
         }
         if (id <= 0) return null
-        r = get("https://music.163.com/api/song/lyric?id=$id&lv=1", retry)
+        r = get(me, "https://music.163.com/api/song/lyric?id=$id&lv=1", retry)
         if (r.first !in 200..299) throw Exception("NetEase ${r.first}")
         val lrc = JSONObject(r.second).optJSONObject("lrc")?.optString("lyric") ?: return null
         if (lrc.contains("纯音乐")) return null
@@ -202,6 +269,9 @@ class Lyrics(private val cacheDir: File) {
     companion object {
         private const val TAG = "Tepi"
         private const val MAX_BODY = 2 * 1024 * 1024
+        private const val MAX_FILES = 300
+        private const val NONE_MS = 7 * 86_400_000L
+        private const val SKIM_MS = 300L
         private val STAMP = Regex("""\[(\d+):(\d+(?:[.:]\d+)?)]""")
         private val CREDIT = Regex("""^(作词|作曲|编曲|制作人|监制|混音|母带|录音|和声|吉他|贝斯|鼓|键盘|弦乐|出品|发行|词|曲)\s*[:：]""")
         private val NOISE = Regex("""official|video|audio|lyric|lirik|\bmv\b|m/v|\bhd\b|\b4k\b|visuali[sz]er|remaster|explicit|live session""", RegexOption.IGNORE_CASE)

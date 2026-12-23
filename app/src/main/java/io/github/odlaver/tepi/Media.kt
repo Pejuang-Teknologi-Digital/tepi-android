@@ -37,6 +37,11 @@ class Media(context: Context, private val listener: ComponentName, private val c
         private set
     var playing = false
         private set
+    val speed get() = current?.playbackState?.playbackSpeed?.takeIf { it > 0f } ?: 1f
+
+    // Short stalls still count as playing
+    private var stalledAt = 0L
+    private val recheck = Runnable { pick() }
 
     private val sessions = MediaSessionManager.OnActiveSessionsChangedListener { list -> watch(list ?: emptyList()) }
 
@@ -53,6 +58,8 @@ class Media(context: Context, private val listener: ComponentName, private val c
         try { msm.removeOnActiveSessionsChangedListener(sessions) } catch (_: Exception) { }
         for ((c, cb) in watched) c.unregisterCallback(cb)
         watched.clear()
+        main.removeCallbacks(recheck)
+        stalledAt = 0L
         current = null
         track = null
         playing = false
@@ -83,13 +90,24 @@ class Media(context: Context, private val listener: ComponentName, private val c
             ?: all.firstOrNull()
         current = chosen
         val meta = chosen?.metadata
-        playing = chosen?.playbackState?.state == PlaybackState.STATE_PLAYING
+        playing = plays(chosen?.playbackState?.state)
         track = if (chosen == null || meta == null) null else {
             val title = meta.getString(MediaMetadata.METADATA_KEY_TITLE) ?: meta.getString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE) ?: ""
             val artist = meta.getString(MediaMetadata.METADATA_KEY_ARTIST) ?: meta.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST) ?: meta.getString(MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE) ?: ""
             if (title.isEmpty()) null else Track(title, artist, meta.getLong(MediaMetadata.METADATA_KEY_DURATION), art(meta), chosen.packageName)
         }
         changed()
+    }
+
+    private fun plays(state: Int?): Boolean {
+        main.removeCallbacks(recheck)
+        if (state != PlaybackState.STATE_BUFFERING) { stalledAt = 0L; return state == PlaybackState.STATE_PLAYING }
+        val now = SystemClock.elapsedRealtime()
+        if (stalledAt == 0L) { if (!playing) return false; stalledAt = now }
+        val left = stalledAt + STALL_MS - now
+        if (left <= 0) return false
+        main.postDelayed(recheck, left)
+        return true
     }
 
     // Downscaled once per metadata
@@ -130,4 +148,8 @@ class Media(context: Context, private val listener: ComponentName, private val c
     fun prev() { current?.transportControls?.skipToPrevious() }
 
     fun seek(ms: Long) { current?.transportControls?.seekTo(ms) }
+
+    private companion object {
+        const val STALL_MS = 5000L
+    }
 }

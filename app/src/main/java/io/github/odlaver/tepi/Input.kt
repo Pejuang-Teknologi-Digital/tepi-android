@@ -1,13 +1,16 @@
 package io.github.odlaver.tepi
 
 import android.annotation.SuppressLint
+import android.annotation.TargetApi
 import android.content.Context
 import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
+import android.os.Build
 import android.text.InputType
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.MotionEvent
+import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
@@ -15,6 +18,8 @@ import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.window.OnBackInvokedCallback
+import android.window.OnBackInvokedDispatcher
 
 // Focusable card under the island for typing
 @SuppressLint("ViewConstructor")
@@ -22,6 +27,7 @@ class Input(context: Context, private val type: Int, private val ui: Ui) : Linea
     private val wm = context.getSystemService(WindowManager::class.java)
     private var shown = false
     private var done: ((String) -> Unit)? = null
+    private var back: Back? = null
     private val hint = TextView(context)
     private val field = EditText(context)
     private lateinit var cancel: TextView
@@ -79,7 +85,6 @@ class Input(context: Context, private val type: Int, private val ui: Ui) : Linea
 
     fun show(hintText: String, initial: String, x: Int, y: Int, width: Int, onDone: (String) -> Unit) {
         if (shown) finish(false)
-        done = onDone
         paint()
         hint.text = hintText
         field.setText(initial)
@@ -95,8 +100,11 @@ class Input(context: Context, private val type: Int, private val ui: Ui) : Linea
             softInputMode = WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE or WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING
             title = "Tepi input"
         }
-        wm.addView(this, lp)
+        // Refused window counts as cancelled
+        try { wm.addView(this, lp) } catch (_: Exception) { onDone(""); return }
+        done = onDone
         shown = true
+        if (Build.VERSION.SDK_INT >= 33) back = Back(this) { finish(false) }
         field.requestFocus()
         field.postDelayed({
             context.getSystemService(InputMethodManager::class.java).showSoftInput(field, InputMethodManager.SHOW_IMPLICIT)
@@ -105,10 +113,12 @@ class Input(context: Context, private val type: Int, private val ui: Ui) : Linea
 
     private fun finish(send: Boolean) {
         if (!shown) return
+        shown = false
+        if (Build.VERSION.SDK_INT >= 33) back?.off()
+        back = null
         val text = if (send) field.text.toString().trim() else ""
         context.getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(field.windowToken, 0)
         try { wm.removeView(this) } catch (_: Exception) { }
-        shown = false
         val cb = done
         done = null
         cb?.invoke(text)
@@ -116,6 +126,7 @@ class Input(context: Context, private val type: Int, private val ui: Ui) : Linea
 
     fun close() = finish(false)
 
+    // Android 15 and older still send this
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (event.keyCode == KeyEvent.KEYCODE_BACK && event.action == KeyEvent.ACTION_UP) { finish(false); return true }
         return super.dispatchKeyEvent(event)
@@ -126,4 +137,15 @@ class Input(context: Context, private val type: Int, private val ui: Ui) : Linea
         if (event.actionMasked == MotionEvent.ACTION_OUTSIDE) { finish(false); return true }
         return super.onTouchEvent(event)
     }
+}
+
+// Back on Android 13 and up
+@TargetApi(33)
+private class Back(view: View, done: () -> Unit) {
+    private val call = OnBackInvokedCallback { done() }
+    private val from = view.findOnBackInvokedDispatcher()
+
+    init { from?.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_OVERLAY, call) }
+
+    fun off() { from?.unregisterOnBackInvokedCallback(call) }
 }
