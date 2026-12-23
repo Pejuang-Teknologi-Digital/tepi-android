@@ -16,7 +16,7 @@ import android.os.Looper
 
 enum class Brief { Charging, Unplugged, Silent, Vibrate, Ring, Audio }
 
-// System broadcasts: power, ring mode, audio devices, camera and mic
+// Power, ringer, audio, camera, and mic
 class Watch(private val context: Context, private val prefs: Prefs, private val brief: (Brief, String) -> Unit, private val lowBattery: (Int) -> Unit, private val battery: (Int, Boolean) -> Unit, private val privacy: (Boolean, Boolean) -> Unit) {
     private val main = Handler(Looper.getMainLooper())
     private val audio = context.getSystemService(AudioManager::class.java)
@@ -116,13 +116,16 @@ class Watch(private val context: Context, private val prefs: Prefs, private val 
         audio.registerAudioRecordingCallback(recs, main)
         camera.registerAvailabilityCallback(cams, main)
         // Initial device list arrives first; skip it
-        main.postDelayed({ ready = true; report() }, 1500)
+        main.postDelayed(settled, 1500)
     }
+
+    private val settled = Runnable { ready = true; report() }
 
     fun stop() {
         if (!started) return
         started = false
         ready = false
+        main.removeCallbacks(settled)
         try { context.unregisterReceiver(power) } catch (_: Exception) { }
         audio.unregisterAudioDeviceCallback(devices)
         audio.unregisterAudioRecordingCallback(recs)

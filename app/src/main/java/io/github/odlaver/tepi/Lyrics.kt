@@ -76,7 +76,7 @@ class Lyrics(private val cacheDir: File) {
             val lines = parse(file.readText())
             if (lines.isNotEmpty()) { file.setLastModified(now); return SongLyrics(key, lines, LyricKind.Synced) }
         }
-        // A video cut must not silence the album
+        // Video cuts must not silence albums
         val miss = File(cacheDir, hash("$key|$dur") + ".none")
         if (!miss.exists()) return null
         if (now - miss.lastModified() !in 0..NONE_MS) { miss.delete(); return null }

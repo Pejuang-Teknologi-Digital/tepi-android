@@ -97,7 +97,7 @@ class Island(
     private var quiet = Hide.None
     private var idle = "pill"
 
-    // Lock and unlock change what may be shown
+    // Locking changes what may be shown
     private var dark = !Power.screenOn
     private var listening = false
     private val again = Runnable { refresh() }
@@ -106,7 +106,7 @@ class Island(
             dark = i.action == Intent.ACTION_SCREEN_OFF
             // Always-on displays may keep the last frame
             visibility = if (dark) INVISIBLE else VISIBLE
-            if (dark) { opened = null; input?.close(); let() } else askBars()
+            if (dark) { opened = null; awake = false; input?.close(); let() } else askBars()
             refresh()
             // Some phones lock just after lighting up
             if (i.action == Intent.ACTION_SCREEN_ON) main.postDelayed(again, 400)
@@ -131,8 +131,9 @@ class Island(
     private val panelTold = Runnable { onPanel() }
     val panelUp get() = kind == Kind.Panel
 
-    // Practice page follows real gestures
+    // Practice follows gestures; the island stays
     var onStep: ((Step) -> Unit)? = null
+        set(v) { field = v; if (v == null) armClose() else main.removeCallbacks(closePanel); refresh() }
 
     private val baseFlags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
         WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
@@ -168,8 +169,9 @@ class Island(
     private val lid = Spring(1f, 0.01f, 900f, 50f)
     private val press = Spring(1f, 0.001f, 900f, 48f)
     private val slide = Spring(0f, 0.3f)
+    private val turnK = Spring(1f, 0.004f)
     private val shaped = arrayOf(l, t, r, b, rad, neck, split, radB, gap)
-    private val extras = arrayOf(bubbleK, contentA, lid, press, slide)
+    private val extras = arrayOf(bubbleK, contentA, lid, press, slide, turnK)
     private val shapeKey = FloatArray(shaped.size + 1) { Float.NaN }
     private val goal = Aim()
     private val from = Aim()
@@ -194,7 +196,17 @@ class Island(
     private var fullscreen = false
     private var fullAt = 0L
     private var lastTouch = 0L
+
+    // Pages to swipe, and those still drawn
     private var tabs: List<Scene> = emptyList()
+    private var foot: List<Scene> = emptyList()
+    private var order: List<Tab> = emptyList()
+    private val bar = TabBar(ui) { context.getString(it) }
+    private val barBox = RectF()
+    private var tabFrom: Scene? = null
+
+    // A message came while a finger pulled
+    private var called = false
 
     // Panel frame kept while its content fades
     private val layout = RectF()
@@ -222,7 +234,10 @@ class Island(
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_YES
         isClickable = true
         restyle()
+        sort()
     }
+
+    private fun sort() { order = Tab.order(prefs).filter { Tab.on(prefs, it) } }
 
     fun register(scene: Scene, homeRow: HomeRow? = null) {
         scenes.add(scene)
@@ -271,7 +286,11 @@ class Island(
     }
 
     fun show(m: Message) {
-        if (quiet == Hide.None && opened != null && opened !== messages) opened = null
+        // Android pops quiet ones up itself
+        if (!m.quiet) {
+            if (quiet == Hide.None && opened != null && opened !== messages && onStep == null) opened = null
+            if (led()) called = true
+        }
         messages.show(m)
     }
 
@@ -280,6 +299,7 @@ class Island(
     fun prefsChanged() {
         scr.measure()
         restyle()
+        sort()
         music.changed()
         if (attached) watchBattery()
         refresh()
@@ -328,7 +348,7 @@ class Island(
         val night = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
         // Custom body colour picks its own ink
         val tinted = prefs.tint == "custom"
-        // 0.18: white and black text read equally well
+        // 0.18: white and black read alike
         val dark = if (tinted) Color.luminance(prefs.tintColor) < 0.18f else when (prefs.theme) { "light" -> false; "auto" -> night; else -> true }
         val material = prefs.material
         val base = when {
@@ -339,19 +359,32 @@ class Island(
             else -> Color.rgb(248, 248, 250)
         }
         ui.restyle(dark, base, Color.WHITE, prefs.widthDp, prefs.radiusDp)
+        // Readable even over the worst wallpaper
+        val behind = Tint.mix(base, if (dark) Color.WHITE else Color.BLACK, 1f - prefs.opacity / 100f)
         ui.accent = when (prefs.accent) {
-            "cover" -> ui.coverAccent() ?: ui.ink
+            "cover" -> ui.coverAccent()?.let { Tint.readable(it, behind) } ?: ui.ink
             "green" -> if (dark) Color.rgb(48, 209, 88) else Color.rgb(36, 138, 61)
             "blue" -> if (dark) Color.rgb(100, 170, 255) else Color.rgb(0, 88, 208)
             "orange" -> if (dark) Color.rgb(255, 170, 60) else Color.rgb(178, 80, 0)
             "pink" -> if (dark) Color.rgb(255, 120, 170) else Color.rgb(196, 30, 100)
-            "custom" -> Tint.readable(prefs.accentColor, base)
+            "custom" -> Tint.readable(prefs.accentColor, behind)
             else -> ui.ink
         }
-        glass.style(dark, base, material)
+        glass.style(dark, base, material, dense(base))
         backdrop()
         shapeKey[0] = Float.NaN
         invalidate()
+    }
+
+    // Small text stays readable over any app
+    private fun dense(base: Int): Float {
+        val worst = if (ui.dark) Color.WHITE else Color.BLACK
+        val ink = ui.faint or 0xFF000000.toInt()
+        val a = (DENSE until 100).firstOrNull {
+            val behind = Tint.mix(worst, base, it / 100f)
+            Tint.contrast(Tint.mix(behind, ink, Color.alpha(ui.faint) / 255f), behind) >= 4.5f
+        } ?: 100
+        return (a + (100 - a) * (prefs.opacity - 60) / 40f) / 100f
     }
 
     // Plain black stays plain
@@ -370,11 +403,19 @@ class Island(
         }.start()
     }
 
+    // Screen stays lit until turned off
+    var awake = false
+        set(v) { field = v; refresh() }
+
     fun openHome() = expand(home)
 
     // Host
     override fun expand(scene: Scene) {
+        // Already open: slide over to that tab
+        if (kind == Kind.Panel && opened != null && drag == Drag.None && scene in foot && primary in foot) { jump(scene); return }
         opened = scene
+        tabFrom = null
+        turnK.snap(1f)
         lastTouch = SystemClock.uptimeMillis()
         armClose()
         refresh()
@@ -393,6 +434,9 @@ class Island(
     }
 
     override fun unlock() = Open.unlocked(context) { }
+
+    // This page is open and visible
+    fun reads(s: Scene?) = s != null && attached && !dark && kind == Kind.Panel && primary === s
 
     // Such a card would show now
     fun shows(priority: Int, loud: Boolean) = attached && !dark && Show.passes(quiet, priority, loud)
@@ -434,7 +478,7 @@ class Island(
 
     private fun armClose() {
         main.removeCallbacks(closePanel)
-        main.postDelayed(closePanel, closeMs)
+        if (onStep == null) main.postDelayed(closePanel, closeMs)
     }
 
     private fun homeActions(): List<Action> {
@@ -520,7 +564,7 @@ class Island(
         if (!trusted) requestApplyInsets()
     }
 
-    // Hide at once; return only once the bar stays
+    // Hide at once; return when bars stay
     private fun full(on: Boolean) {
         main.removeCallbacks(back)
         if (!on) { if (fullscreen) main.postDelayed(back, BACK_MS); return }
@@ -542,7 +586,7 @@ class Island(
         val o = opened
         if (o != null && ((locked && o.personal) || (o !== home && o !== menu && !o.live() && !o.keepOpen()))) opened = null
         val look = Look(
-            landscape = scr.landscape, fullscreen = fullscreen, locked = locked, trusted = trusted, hourLeft = prefs.hourLeft() > 0,
+            landscape = scr.landscape, fullscreen = fullscreen, locked = locked, trusted = trusted, hourLeft = prefs.hourLeft() > 0 && onStep == null,
             hideLandscape = prefs.hideLandscape, hideFullscreen = prefs.hideFullscreen, lockOn = prefs.bool("lockscreen", true),
             idle = prefs.idleShape, lens = scr.lens,
         )
@@ -551,12 +595,25 @@ class Island(
         quiet = Show.quiet(look)
         if (quiet != was && quiet != Hide.None && !locked) { lastHide = quiet; lastHideAt = System.currentTimeMillis() }
         if (quiet != was && quiet == Hide.Fullscreen) fullAt = SystemClock.elapsedRealtime()
-        idle = if (calibrating) "pill" else Show.idle(look)
+        idle = if (calibrating || onStep != null) "pill" else Show.idle(look)
         if (quiet == Hide.LockNeedsAccess) opened = null
         pick(opened, null)
         kind = picked
         primary = first
         second = next
+        under = below()
+    }
+
+    // What a panel shrinks back to
+    private var under: Scene? = null
+    private fun below(): Scene? {
+        var top: Scene? = null
+        for (i in scenes.indices) {
+            val s = scenes[i]
+            if (!s.live() || s.card() || (locked && s.personal) || !Show.passes(quiet, s.priority, s.loud)) continue
+            if (top == null || s.priority > top.priority) top = s
+        }
+        return top
     }
 
     // Highest priority wins; equals keep their order
@@ -607,7 +664,8 @@ class Island(
     // No lens to clear when floating
     private fun compactWidth(s: Scene?) = (if (scr.lens) scr.pill.width() else ui.s12) + max(s?.wing() ?: 0f, scr.wingBase) * 2
 
-    private fun dots(open: Boolean) = if (open && tabs.size > 1) ui.dp(DOTS_DP) else 0f
+    // Tab bar below the content
+    private fun foot(list: List<Scene>) = if (list.size > 1) ui.dp(FOOT_DP) else 0f
 
     private fun aim(k: Kind, s: Scene?, open: Boolean, out: Aim) {
         val pill = scr.pill
@@ -637,12 +695,13 @@ class Island(
             }
             Kind.Panel -> {
                 if (floating) out.gap = ui.s8
-                val frame = scr.statusBottom + out.gap + ui.s16 + ui.pad + dots(open)
+                val frame = scr.statusBottom + out.gap + ui.s16 + ui.pad + if (open) foot(tabs) else 0f
                 room = max(ui.dp(60f), scr.panelBottom() - frame)
                 val w = s?.panelWidth(widest) ?: widest
                 val h = min(s?.panelHeight(w - ui.pad * 2) ?: 0f, room)
                 out.box.set(cx - w / 2, pill.top, cx + w / 2, frame + h)
-                out.neck = if (floating) scr.rest.width() else min(compactWidth(if (s?.card() == true) null else s), w)
+                // The neck stays still between tabs
+                out.neck = if (floating) scr.rest.width() else min(compactWidth(under), w)
                 out.split = scr.statusBottom; out.rb = ui.radiusPanel
             }
         }
@@ -667,7 +726,7 @@ class Island(
     private var busy = false
     private var redo = 0
 
-    // The finger leads: changes wait for the lift
+    // The finger leads; changes wait
     private fun led() = pressed && !dark && drag != Drag.None && drag != Drag.Spent
 
     // Recompute the goal, start motion
@@ -685,7 +744,7 @@ class Island(
         choose()
         if (panelUp != wasPanel) { wasPanel = panelUp; main.post(panelTold) }
         armHour()
-        tabs = if (opened != null) pages() else emptyList()
+        tabs = if (opened != null && opened !== menu) pages() else emptyList()
         val past = shownKind
         aim(kind, primary, opened != null, goal)
         if (kind == Kind.Panel) layout.set(goal.box)
@@ -705,12 +764,15 @@ class Island(
         if (tall === SNAP || snapNext) { snap(goal); lateTune = null; snapNext = false }
 
         bubbleK.target = if (second != null) 1f else 0f
+        // Beside the pill, whatever the row does
         val d = scr.pill.height()
-        val left = goal.box.right + ui.s8 + d > scr.w - ui.s4
-        if (left) bubble.set(goal.box.left - ui.s8 - d, scr.pill.top, goal.box.left - ui.s8, scr.pill.top + d)
-        else bubble.set(goal.box.right + ui.s8, scr.pill.top, goal.box.right + ui.s8 + d, scr.pill.top + d)
+        val from = neckLeft(goal.box, goal.neck)
+        val x = from + goal.neck + ui.s8
+        if (x + d > scr.w - ui.s4) bubble.set(from - ui.s8 - d, scr.pill.top, from - ui.s8, scr.pill.top + d)
+        else bubble.set(x, scr.pill.top, x + d, scr.pill.top + d)
 
         wantedKey = "$kind:${primary?.id}"
+        if (wantedKey == shownKey && opened != null) foot = tabs
         if (adopt) { adopt = false; take(); contentA.to(if (kind == Kind.Hidden) 0f else 1f, FADE_IN) }
         else if (wantedKey != shownKey) { contentA.to(0f, FADE_OUT); fly(past) }
         else if (kind != Kind.Hidden && contentA.target != 0f) contentA.to(1f, FADE_IN)
@@ -760,6 +822,7 @@ class Island(
         shownKey = wantedKey
         shownScene = primary
         shownKind = kind
+        foot = tabs
     }
 
     // Scenes learn when someone can see them
@@ -805,7 +868,7 @@ class Island(
 
     private fun chart(s: Scene, compact: Aim, panel: RectF) {
         zones(compact.box, compact.neck, zoneL, zoneR)
-        frame(panel, goal.gap, box)
+        frame(panel, goal.gap, box, foot)
         if (!s.hero(false, zoneL, heroA) || !s.hero(true, box, heroB)) return
         lowH = compact.box.height()
         highH = panel.height()
@@ -848,12 +911,12 @@ class Island(
         window(x, y, max(1, (rect.right + grow).toInt() + 2 - x), max(1, (rect.bottom + grow).toInt() + 2 - y), touch)
     }
 
-    // Untouchable overlays still block touches on Android 12
+    // Android 12: untouchable overlays still block touches
     private fun park() = window(0, 0, 1, 1, false)
 
-    // Each update is a call into the system
+    // Each update calls into the system
     private fun window(x: Int, y: Int, w: Int, h: Int, touch: Boolean) {
-        val f = baseFlags or if (touch) 0 else WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+        val f = baseFlags or (if (touch) 0 else WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE) or if (awake) WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON else 0
         if (lp.x == x && lp.y == y && lp.width == w && lp.height == h && lp.flags == f) return
         lp.x = x; lp.y = y; lp.width = w; lp.height = h; lp.flags = f
         if (attached) try { wm.updateViewLayout(this, lp) } catch (_: Exception) { }
@@ -908,7 +971,7 @@ class Island(
             if (grown() > 0.6f) contentA.to(1f, FADE_IN)
             moving = true
         }
-        // Hidden: fade out at lens size, no pop
+        // Hidden: fade out at lens size
         if (kind == Kind.Hidden && idle != "pill" && drag == Drag.None) bodyA.to(if (r.value - l.value < scr.hole.width() * 1.25f) 0f else 1f, FADE_LENS)
         moving = bodyA.step(dt) or moving
         primary?.let { moving = it.step(dt) or moving }
@@ -970,8 +1033,8 @@ class Island(
         if (kind == Kind.Hidden && idle == "pill" && prefs.idleEyes && !calibrating && drag == Drag.None) drawEyes(canvas, body)
         val a = contentA.value.coerceIn(0f, 1f)
         val pulling = drag == Drag.Open || drag == Drag.Close
-        layer(canvas, shownScene, shownKind, if (pulling) a * leaving() else a)
-        if (pulling) layer(canvas, dragged, draggedKind, entering())
+        layer(canvas, shownScene, shownKind, if (pulling) a * leaving() else a, foot)
+        if (pulling) layer(canvas, dragged, draggedKind, entering(), if (drag == Drag.Open) tabs else emptyList())
         val fly = flyer
         if (fly != null) {
             val q = ((now.height() - lowH) / max(1f, highH - lowH)).coerceIn(0f, 1f)
@@ -987,7 +1050,7 @@ class Island(
         if (calibrating) drawGuide(canvas)
     }
 
-    private fun layer(c: Canvas, s: Scene?, k: Kind, a: Float) {
+    private fun layer(c: Canvas, s: Scene?, k: Kind, a: Float, pages: List<Scene>) {
         if (a <= 0.01f || s == null || k == Kind.Hidden) return
         c.save()
         // Content settles in from slightly small
@@ -1001,7 +1064,7 @@ class Island(
                 if (rowA > 0.02f) s.drawRow(c, box, rowA)
             }
         } else {
-            frame(layout, gap.value, content)
+            frame(layout, gap.value, content, pages)
             val off = slide.value
             c.translate(off, 0f)
             s.drawPanel(c, content, a)
@@ -1014,26 +1077,19 @@ class Island(
                 it.drawPanel(c, box, a)
                 c.translate(-by, 0f)
             }
-            drawDots(c, s, a)
+            if (pages.size > 1) {
+                val low = now.bottom - ui.s12
+                barBox.set(layout.left + ui.s8, low - ui.tap, layout.right - ui.s8, low)
+                if (drag == Drag.Page) bar.draw(c, pages, barBox, s, beside ?: s, abs(off) / layout.width(), a)
+                else bar.draw(c, pages, barBox, tabFrom ?: s, s, turnK.value, a)
+            }
         }
         c.restore()
     }
 
-    // Which tab, and that there are more
-    private fun drawDots(c: Canvas, s: Scene, a: Float) {
-        if (opened == null || tabs.size < 2) return
-        val step = ui.dp(10f)
-        val y = now.bottom - ui.pad / 2 - ui.dp(DOTS_DP) / 2
-        var x = layout.centerX() - (tabs.size - 1) * step / 2
-        for (i in tabs.indices) {
-            ui.dot(c, x, y, ui.dp(3f), if (tabs[i] === s) ui.ink else ui.faint, a)
-            x += step
-        }
-    }
-
     // Content area of a panel
-    private fun frame(panel: RectF, gap: Float, out: RectF) =
-        out.set(panel.left + ui.pad, scr.statusBottom + gap + ui.s16, panel.right - ui.pad, panel.bottom - ui.pad - dots(opened != null))
+    private fun frame(panel: RectF, gap: Float, out: RectF, pages: List<Scene>) =
+        out.set(panel.left + ui.pad, scr.statusBottom + gap + ui.s16, panel.right - ui.pad, panel.bottom - ui.pad - foot(pages))
 
     // Battery ring around the lens
     private fun drawRing(c: Canvas, a: Float) {
@@ -1086,7 +1142,7 @@ class Island(
     // Neck on the camera, inside the body
     private fun neckLeft(at: RectF, w: Float) = (scr.hole.centerX() - w / 2).coerceIn(at.left, max(at.left, at.right - w))
 
-    // Left and right of the camera inside the neck
+    // Both sides of the camera
     private fun zones(at: RectF, w: Float, outL: RectF, outR: RectF) {
         val pill = scr.pill
         val hole = scr.hole
@@ -1195,7 +1251,7 @@ class Island(
         lastTouch = SystemClock.uptimeMillis()
         when (e.actionMasked) {
             MotionEvent.ACTION_OUTSIDE -> {
-                if (opened != null) collapse()
+                if (opened != null) { collapse(); onStep?.invoke(Step.Close) }
                 return false
             }
             MotionEvent.ACTION_DOWN -> {
@@ -1276,10 +1332,10 @@ class Island(
     // Pulling down opens this into its panel
     private fun startOpen(): Drag {
         val s = when (kind) { Kind.Hidden -> home; Kind.Compact -> primary?.let { panelOf(it) }; Kind.Panel -> null } ?: return Drag.Spent
-        if (minimal || still()) { feel { open(it) }; expand(s); return Drag.Spent }
+        if (minimal || still()) { feel { open(it) }; expand(s); onStep?.invoke(Step.Open); return Drag.Spent }
         dragged = s
         draggedKind = Kind.Panel
-        // Dots and height once open
+        // Tab bar and height once open
         opened = s
         tabs = pages()
         aim(Kind.Panel, s, true, to)
@@ -1295,7 +1351,7 @@ class Island(
 
     private fun startClose(): Drag {
         if (kind == Kind.Hidden) return Drag.Spent
-        if (minimal || still()) { feel { close(it) }; shut(); refresh(); return Drag.Spent }
+        if (minimal || still()) { feel { close(it) }; shut(); refresh(); onStep?.invoke(Step.Close); return Drag.Spent }
         val s = primary
         wasOpen = opened != null
         pick(null, if (wasOpen) null else s)
@@ -1310,6 +1366,9 @@ class Island(
     }
 
     private fun begin() {
+        called = false
+        tabFrom = null
+        turnK.snap(1f)
         lateTune = null
         read(from)
         pull = 0f
@@ -1339,8 +1398,11 @@ class Island(
     private fun leaving() = (1f - pull / OPEN_AT).coerceIn(0f, 1f)
     private fun entering() = ((pull - OPEN_AT) / (0.8f - OPEN_AT)).coerceIn(0f, 1f)
 
-    private fun drop(go: Boolean, v: Float) {
+    private fun drop(done: Boolean, v: Float) {
         val was = drag
+        // A new message beats an opening pull
+        val go = done && !(called && was == Drag.Open)
+        called = false
         val into = entering()
         val left = leaving() * contentA.value
         // Finger speed becomes spring speed
@@ -1351,6 +1413,9 @@ class Island(
             else { if (kind != Kind.Hidden) feel { close(it) }; if (wasOpen) opened = null else primary?.dismiss() }
             adopt = into > 0f
             contentA.snap(if (adopt) into else left)
+            tabFrom = null
+            turnK.snap(1f)
+            onStep?.invoke(if (was == Drag.Open) Step.Open else Step.Close)
         } else { contentA.snap(if (shownKind == Kind.Hidden) 0f else left); armClose() }
         refresh()
         drag = Drag.None
@@ -1362,8 +1427,16 @@ class Island(
         kick()
     }
 
-    // Home, then features that have something to show
-    private fun pages(): List<Scene> = listOf<Scene>(home) + scenes.filter { it.tab() && !(locked && it.personal) }.sortedBy { it.order }
+    // Home, running scenes, then ordered tabs
+    private fun pages(): List<Scene> {
+        val out = arrayListOf<Scene>(home)
+        for (s in scenes) if (Tab.of(s.id) == null && s.tab() && !(locked && s.personal)) out.add(s)
+        for (t in order) scenes.firstOrNull { it.id == t.id }?.let { if (it.tab() && !(locked && it.personal)) out.add(it) }
+        // Tab off, yet live and just opened
+        val o = opened
+        if (o != null && o !in out && Tab.of(o.id) != null) out.add(1, o)
+        return out
+    }
 
     // Tabs follow the finger one to one
     private fun turn(dx: Float) {
@@ -1375,6 +1448,8 @@ class Island(
             side = dir
             besideH = n?.panelHeight(n.panelWidth(widest) - ui.pad * 2)?.coerceAtMost(room) ?: 0f
         }
+        turnK.snap(1f)
+        tabFrom = null
         if (minimal || still()) return
         // Nothing further: the page resists
         slide.snap(if (n == null) dx * 0.25f else dx)
@@ -1387,38 +1462,63 @@ class Island(
         drag = Drag.None
         val n = beside
         val w = layout.width()
-        val go = done && n != null && (abs(dx) > w * 0.3f || abs(vx) > ui.dp(500f) && vx * dx > 0)
-        if (go) {
-            tick()
-            val old = primary
-            opened = n
+        val far = abs(dx) > w * 0.3f || abs(vx) > ui.dp(500f) && vx * dx > 0
+        val into = min(1f, abs(slide.value) / w)
+        if (n != null && done && far && opened != null) shift(n, side, dx, into)
+        else {
+            // Back again: the bar returns with it
+            if (n != null && into > 0f) { tabFrom = n; turnK.snap(1f - into); turnK.to(1f, CLOSE) }
             armClose()
-            if (minimal || still()) { beside = null; slide.snap(0f); refresh(); return }
-            adopt = true
-            contentA.snap(1f)
-            val h = content.height()
             refresh()
-            beside = old
-            besideH = h
-            slide.snap(dx + side * w)
-            side = -side
-        } else { armClose(); refresh() }
+        }
         slide.to(0f, CLOSE)
         slide.push(vx)
         kick()
     }
 
+    // The next page comes in from dir
+    private fun shift(n: Scene, dir: Int, dx: Float, into: Float) {
+        val old = primary
+        tick()
+        opened = n
+        armClose()
+        onStep?.invoke(Step.Page)
+        if (minimal || still()) { beside = null; tabFrom = null; turnK.snap(1f); slide.snap(0f); refresh(); return }
+        adopt = true
+        contentA.snap(1f)
+        val h = content.height()
+        refresh()
+        beside = old
+        besideH = h
+        tabFrom = old
+        turnK.snap(into)
+        turnK.to(1f, CLOSE)
+        slide.snap(dx + dir * layout.width())
+        side = -dir
+    }
+
+    // Bar taps go straight there
+    private fun jump(n: Scene) {
+        val at = foot.indexOf(primary)
+        if (n === primary || at < 0) return
+        shift(n, if (foot.indexOf(n) > at) 1 else -1, 0f, 0f)
+        slide.to(0f, CLOSE)
+        kick()
+    }
+
     private fun tap(x: Float, y: Float) {
         when (kind) {
-            Kind.Hidden -> openHome()
+            Kind.Hidden -> { openHome(); onStep?.invoke(Step.Open) }
             Kind.Compact -> {
                 val sec = second
                 val s = if (sec != null && x >= bubble.left && x <= bubble.right) sec else primary
-                if (s != null && !s.tapCompact()) expand(panelOf(s))
+                if (s != null && !s.tapCompact()) { expand(panelOf(s)); onStep?.invoke(Step.Open) }
             }
-            Kind.Panel -> {
+            Kind.Panel -> when {
                 // Neck around the camera toggles closed
-                if (y < scr.statusBottom) shut() else { armClose(); primary?.tap(x, y) }
+                y < scr.statusBottom -> { shut(); onStep?.invoke(Step.Close) }
+                foot.size > 1 && opened != null && bar.holds(y) -> { armClose(); bar.at(x)?.let { jump(it) } }
+                else -> { armClose(); primary?.tap(x, y) }
             }
         }
         refresh()
@@ -1432,14 +1532,15 @@ class Island(
     }
 
     companion object {
-        // Swiping the bar down mid-game must not flash
+        // No flash when bars slip mid-game
         private const val BACK_MS = 400L
         private const val HINT_MS = 10_000L
         private const val LAG_MS = 24L
         private const val WIDE_DP = 640f
         private const val ROW_DP = 32f
         private const val ROW_WIDE_DP = 480f
-        private const val DOTS_DP = 18f
+        private const val FOOT_DP = 48f
+        private const val DENSE = 86
         private const val PULL_DP = 140f
         private const val FLING_DP = 600f
         private const val OPEN_AT = 0.35f

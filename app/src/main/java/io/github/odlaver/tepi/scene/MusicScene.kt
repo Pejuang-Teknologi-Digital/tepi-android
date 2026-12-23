@@ -26,7 +26,6 @@ import kotlin.math.sin
 class MusicScene(host: Host, private val media: Media, private val prefs: Prefs, private val verse: Verse) : Scene(host), Verse.Reader {
     override val id = "music"
     override val priority = 40
-    override val order = 1
 
     // Lyrics shown elsewhere: stay small
     var aside: () -> Boolean = { false }
@@ -114,7 +113,7 @@ class MusicScene(host: Host, private val media: Media, private val prefs: Prefs,
         if (shown) host.refresh()
     }
 
-    // Gaps keep the row, so it stays put
+    // Gaps keep the row in place
     private fun words(i: Int) = verse.text(i)?.ifEmpty { GAP }.orEmpty()
 
     override fun line(i: Int, jump: Boolean) {
@@ -144,7 +143,7 @@ class MusicScene(host: Host, private val media: Media, private val prefs: Prefs,
 
     private fun worded() = prefs.lyricsActive && verse.synced
 
-    // One width per song, from its longest line
+    // One width per song
     private var spanOf: SongLyrics? = null
     private var span = 0f
     override fun rowWidth(): Float {
@@ -157,18 +156,20 @@ class MusicScene(host: Host, private val media: Media, private val prefs: Prefs,
         return span
     }
 
-    // Past the last words: the row may go
+    // Past the last words
     private fun sung(s: SongLyrics) = last(s) && (verse.stage > 0 || s.lines.last().text.isEmpty())
     private fun last(s: SongLyrics?) = s != null && verse.index == s.lines.size - 1
 
     override fun drawRow(c: Canvas, r: RectF, a: Float) = roll(c, r.centerX(), r.centerY(), r.width() - ui.s24, a)
 
-    // Old line leaves up, new follows
+    // Old line leaves before the new
     private fun roll(c: Canvas, cx: Float, cy: Float, w: Float, a: Float) {
         val k = turn.value.coerceIn(0f, 1f)
+        val out = 1f - k / SWAP
+        val into = (k - SWAP) / (1f - SWAP)
         val shift = ui.dp(6f)
-        if (k < 1f && old.isNotEmpty()) ui.centered(c, old, ui.lyric, cx, cy - shift * k, w, a * (1 - k))
-        if (line.isNotEmpty()) ui.centered(c, line, ui.lyric, cx, cy + shift * (1 - k), w, a * k)
+        if (out > 0f && old.isNotEmpty()) ui.centered(c, old, ui.lyric, cx, cy - shift * (1 - out), w, a * out)
+        if (into > 0f && line.isNotEmpty()) ui.centered(c, line, ui.lyric, cx, cy + shift * (1 - into), w, a * into)
     }
 
     // Bars move for a moment, then rest
@@ -419,6 +420,7 @@ class MusicScene(host: Host, private val media: Media, private val prefs: Prefs,
         const val EASE_MS = 600L
         const val HOLD_MS = 800L
         const val STEPS = 20
+        const val SWAP = 0.4f
         const val WIDE_DP = 520f
         const val BIG_ART = 132f
         val REST = floatArrayOf(0.35f, 0.8f, 0.55f, 0.25f)

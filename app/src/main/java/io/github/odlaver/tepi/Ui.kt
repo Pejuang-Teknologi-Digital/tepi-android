@@ -67,7 +67,7 @@ class Ui(context: Context) {
         return Color.HSVToColor(hsv)
     }
 
-    // Semibold for text, bold kept for big numbers
+    // Semibold text, bold big numbers
     private val semi: Typeface = if (android.os.Build.VERSION.SDK_INT >= 28) Typeface.create(Typeface.DEFAULT, 600, false) else Typeface.DEFAULT_BOLD
 
     val title = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = ink; textSize = sp(14f); typeface = semi }
@@ -76,6 +76,8 @@ class Ui(context: Context) {
     val small = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = faint; textSize = sp(10f); fontFeatureSettings = "tnum" }
     val label = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = ink; textSize = sp(12f); typeface = semi }
     val labelDark = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.BLACK; textSize = sp(12f); typeface = semi }
+    val tile = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = ink; textSize = sp(11f); typeface = semi }
+    val tileDark = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.BLACK; textSize = sp(11f); typeface = semi }
     val compact = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = ink; textSize = sp(12f); typeface = semi; fontFeatureSettings = "tnum" }
     val lyric = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = ink; textSize = sp(12.5f); typeface = semi }
     val big = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = ink; textSize = sp(26f); typeface = Typeface.DEFAULT_BOLD; fontFeatureSettings = "tnum" }
@@ -106,10 +108,11 @@ class Ui(context: Context) {
         line = Color.argb(if (dark) 23 else 26, Color.red(f), Color.green(f), Color.blue(f))
         surface = base
         this.accent = accent
-        for (p in arrayOf(title, bodyInk, label, compact, lyric, big, heading)) p.color = ink
+        for (p in arrayOf(title, bodyInk, label, tile, compact, lyric, big, heading)) p.color = ink
         body.color = sub
         small.color = faint
         labelDark.color = surface
+        tileDark.color = surface
         panelMax = dp(panelWidthDp.toFloat())
         radiusPanel = dp(radiusDp.toFloat())
     }
@@ -209,7 +212,7 @@ class Ui(context: Context) {
 
     fun icon(c: Canvas, i: Icon, cx: Float, cy: Float, size: Float, color: Int, a: Float) = Icons.draw(c, i, cx, cy, size, alpha(color, a))
 
-    // Chip: optional icon, then label; primary is ink-filled
+    // Optional icon, label; primary is filled
     fun button(c: Canvas, r: RectF, text: String, a: Float, primary: Boolean = false, icon: Icon? = null) {
         fill(c, r, radiusButton, if (primary) ink else fill, a)
         val p = if (primary) labelDark else label

@@ -46,6 +46,14 @@ object Tint {
         return Color.HSVToColor(hsv)
     }
 
+    // Alpha travels too
+    fun blend(a: Int, b: Int, k: Float) = Color.argb(
+        (Color.alpha(a) + (Color.alpha(b) - Color.alpha(a)) * k).toInt(),
+        (Color.red(a) + (Color.red(b) - Color.red(a)) * k).toInt(),
+        (Color.green(a) + (Color.green(b) - Color.green(a)) * k).toInt(),
+        (Color.blue(a) + (Color.blue(b) - Color.blue(a)) * k).toInt(),
+    )
+
     fun mix(a: Int, b: Int, k: Float) = Color.rgb(
         (Color.red(a) + (Color.red(b) - Color.red(a)) * k).toInt(),
         (Color.green(a) + (Color.green(b) - Color.green(a)) * k).toInt(),

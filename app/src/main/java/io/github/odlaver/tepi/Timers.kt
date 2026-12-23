@@ -123,7 +123,7 @@ class Timers(private val prefs: Prefs, private val ended: (Kind) -> Unit, privat
         alarm(endAt)
     }
 
-    // Alarm woke the phone: ring if it is time
+    // Alarm woke the phone: maybe ring
     fun due() {
         val k = kind ?: return
         if (k == Kind.Stopwatch || paused || endAt > now()) return

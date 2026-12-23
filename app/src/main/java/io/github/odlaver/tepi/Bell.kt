@@ -12,7 +12,7 @@ import android.os.Build
 import android.os.VibrationEffect
 import android.os.Vibrator
 
-// Chime and buzz, silent under Do Not Disturb
+// Chime and buzz, unless Do Not Disturb
 object Bell {
     // Zero stayMs keeps the entry
     fun tell(c: Context, title: String, body: String, stayMs: Long, secret: Boolean = false, tag: String = "$title $body") {

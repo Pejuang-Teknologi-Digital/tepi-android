@@ -60,8 +60,8 @@ class Live(private val context: Context, private val prefs: Prefs, private val i
     fun posted(sbn: StatusBarNotification) {
         val item = parse(sbn)
         if (item == null) { removed(sbn.key); return }
-        items.remove(sbn.key)?.let { stale(it) }
-        items[sbn.key] = item
+        // Updates keep their place in line
+        items.put(sbn.key, item)?.let { stale(it) }
         stale(item)
         changed()
     }

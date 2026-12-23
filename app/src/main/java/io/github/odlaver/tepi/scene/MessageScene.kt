@@ -40,6 +40,8 @@ class Message(
 class MessageScene(host: Host) : Scene(host) {
     override val id = "message"
     override val priority = 90
+    override val tabIcon get() = Icon.Chat
+    override val tabName get() = R.string.tab_message
 
     private val queue = ArrayList<Message>()
     private var active: Message? = null
@@ -69,6 +71,9 @@ class MessageScene(host: Host) : Scene(host) {
         host.refresh()
     }
 
+    // Read elsewhere: waiting ones leave
+    fun gone(key: String) { if (queue.removeAll { it.key == key && !(shown && it === active) }) host.refresh() }
+
     // Newest first, timed from its turn
     private fun lead(): Message? {
         while (queue.isNotEmpty() && queue[0].stale()) queue.removeAt(0)
@@ -76,7 +81,7 @@ class MessageScene(host: Host) : Scene(host) {
         if (m !== active) {
             active = m
             held = false
-            if (shown) m?.seen = true
+            if (shown) m?.look(true)
             arm()
         }
         return m
@@ -106,7 +111,7 @@ class MessageScene(host: Host) : Scene(host) {
 
     override fun seen(on: Boolean) {
         shown = on
-        if (on) active?.seen = true
+        active?.look(on)
         stay.seen(on)
     }
 

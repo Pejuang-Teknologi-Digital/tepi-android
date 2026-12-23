@@ -4,18 +4,20 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import org.json.JSONObject
 import java.util.concurrent.Executors
 
-// Classes and tasks from every source, refreshed in the background
+// Classes and tasks from every source
 class Agenda(private val context: Context, private val prefs: Prefs, private val changed: () -> Unit, private val classSoon: (ClassSlot) -> Unit) {
     val vault = Vault(context)
     val kulia = Kulia(vault)
     private val worker = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
     // Kept across restarts: one alert per class
-    private val warned = HashSet<String>(prefs.sp.getStringSet("class.told", null).orEmpty())
-    // Last good classes by source
+    private val warned = HashSet<String>(prefs.sp.getStringSet(TOLD, null).orEmpty())
+    // Last good classes and tasks by source
     private val kept = HashMap<String, List<ClassSlot>>()
+    private val duties = HashMap<String, List<Task>>()
     private var on = false
     private var asked = 0L
     private var classAt = 0L
@@ -94,25 +96,40 @@ class Agenda(private val context: Context, private val prefs: Prefs, private val
             val s = ArrayList<ClassSlot>()
             val t = ArrayList<Task>()
             var err: Int? = null
-            // Offline keeps the last good classes
+            // Offline keeps the last good data
             fun classes(source: String, got: List<ClassSlot>?) {
                 if (got != null) kept[source] = got
                 s.addAll(kept[source].orEmpty())
             }
+            fun due(source: String, got: List<Task>?) {
+                if (got != null) duties[source] = got
+                t.addAll(duties[source].orEmpty())
+            }
+            val urls = icsUrls
+            kept.keys.retainAll { it == "kulia" || it in urls }
             if (kulia.signedIn) {
                 val (sch, e1) = kulia.schedule()
                 classes("kulia", sch)
                 val (feed, e2) = kulia.feed()
-                feed?.let { t.addAll(it) }
+                due("kulia", feed)
                 err = e1 ?: e2
-            } else kept.remove("kulia")
-            todoistToken?.let { tok -> Todoist(tok).tasks()?.let { t.addAll(it) } ?: run { err = err ?: R.string.src_failed } }
+            } else { kept.remove("kulia"); duties.remove("kulia") }
+            if (vault.has("todoist")) {
+                val got = todoistToken?.let { Todoist(it).tasks() }
+                due("todoist", got)
+                if (got == null) err = err ?: R.string.src_failed
+            } else duties.remove("todoist")
             val ns = prefs.str("notion.source", "")
-            if (ns.isNotEmpty()) notionToken?.let { tok -> Notion(tok).tasks(ns)?.let { t.addAll(it) } ?: run { err = err ?: R.string.src_failed } }
-            for (u in icsUrls) {
+            if (ns.isNotEmpty() && vault.has("notion")) {
+                val got = notionToken?.let { Notion(it).tasks(ns) }
+                due("notion", got)
+                if (got == null) err = err ?: R.string.src_failed
+            } else duties.remove("notion")
+            for (u in urls) {
                 val got = Ical.fetch(u)
                 classes(u, got?.first)
-                if (got != null) t.addAll(got.second) else err = err ?: R.string.src_failed
+                due(u, got?.second)
+                if (got == null) err = err ?: R.string.src_failed
             }
             val now = System.currentTimeMillis()
             val slotsOut = s.filter { it.end >= now }.sortedBy { it.start }
@@ -141,6 +158,8 @@ class Agenda(private val context: Context, private val prefs: Prefs, private val
                 "notion" -> notionToken?.let { Notion(it).done(task, prefs.str("notion.source", "")) } ?: false
                 else -> false
             }
+            // Ticked off: no comeback while offline
+            if (res) duties[task.source]?.let { d -> duties[task.source] = d.filterNot { it.id == task.id } }
             main.post {
                 if (res) { tasks = tasks.filterNot { it.id == task.id && it.source == task.source }; changed() }
                 ok(res)
@@ -154,13 +173,15 @@ class Agenda(private val context: Context, private val prefs: Prefs, private val
         val now = System.currentTimeMillis()
         val ahead = slots.filter { !it.cancelled && it.start >= now }
         for (s in ahead) {
-            if (s.start - now > EARLY || !warned.add("${s.start}@${s.title}")) continue
+            if (s.start - now > EARLY || !warned.add(tag(s))) continue
             warned.removeAll { (it.substringBefore('@').toLongOrNull() ?: 0L) < now }
-            prefs.sp.edit().putStringSet("class.told", warned).apply()
+            prefs.sp.edit().putStringSet(TOLD, warned).apply()
             classSoon(s)
         }
         // None known: an older alarm stays
-        ahead.map { it.start - EARLY }.filter { it > now }.minOrNull()?.let { arm(it) }
+        val next = ahead.filter { it.start - EARLY > now }.minByOrNull { it.start } ?: return
+        plan(prefs, next)
+        arm(next.start - EARLY)
     }
 
     private fun arm(at: Long) {
@@ -169,7 +190,25 @@ class Agenda(private val context: Context, private val prefs: Prefs, private val
         Wake.set(context, Wake.CLASS, at)
     }
 
-    private companion object {
-        const val EARLY = 15 * 60_000L
+    companion object {
+        private const val EARLY = 15 * 60_000L
+        private const val TOLD = "class.told"
+        private const val NEXT = "class.next"
+
+        private fun tag(s: ClassSlot) = "${s.start}@${s.title}"
+
+        // The armed class, for a dead listener
+        private fun plan(p: Prefs, s: ClassSlot) = p.set(NEXT, JSONObject().put("start", s.start).put("end", s.end).put("title", s.title)
+            .put("room", s.room).put("online", s.online).put("exam", s.exam).toString())
+
+        // Handed out once, before it starts
+        fun missed(p: Prefs): ClassSlot? {
+            val o = try { JSONObject(p.str(NEXT, "")) } catch (_: Exception) { return null }
+            val s = ClassSlot(o.optString("title"), o.optString("room"), o.optLong("start"), o.optLong("end"), o.optBoolean("online"), exam = o.optBoolean("exam"))
+            val told = p.sp.getStringSet(TOLD, null).orEmpty()
+            if (!p.bool("class.remind", true) || s.start <= System.currentTimeMillis() || tag(s) in told) return null
+            p.sp.edit().putStringSet(TOLD, told + tag(s)).apply()
+            return s
+        }
     }
 }

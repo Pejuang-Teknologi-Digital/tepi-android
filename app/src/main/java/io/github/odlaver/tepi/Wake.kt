@@ -7,7 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 
-// Handler delays stop while the phone sleeps; alarms do not
+// Handler delays sleep; alarms do not
 class Wake : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {
         val l = Listener.instance
@@ -34,7 +34,7 @@ class Wake : BroadcastReceiver() {
             if (at <= System.currentTimeMillis()) { pi(c, slot, false)?.let { am.cancel(it); it.cancel() }; return }
             val p = pi(c, slot, true) ?: return
             try {
-                // Exact needs a grant on Android 12; inexact may run minutes late
+                // Exact needs a grant on Android 12
                 if (Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, p)
                 else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, p)
             } catch (_: SecurityException) {

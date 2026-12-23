@@ -1,16 +1,16 @@
 package io.github.odlaver.tepi
 
 // Pages of the open island, default order
-enum class Tab(val id: String, val icon: Icon, val title: Int) {
+enum class Tab(val id: String, val icon: Icon, val title: Int, val short: Int = title) {
     Home("home", Icon.Home, R.string.home),
     Music("music", Icon.Music, R.string.music),
     Shelf("shelf", Icon.Shelf, R.string.shelf),
-    Quick("quick", Icon.Sliders, R.string.tab_quick),
+    Quick("quick", Icon.Sliders, R.string.tab_quick, R.string.tab_quick_short),
     Timer("timer", Icon.Timer, R.string.t_timer),
     Agenda("agenda", Icon.Calendar, R.string.tab_agenda),
     Prayer("prayer", Icon.Moon, R.string.tab_prayer),
     Notes("notes", Icon.Note, R.string.notes),
-    Agents("agents", Icon.Laptop, R.string.tab_agents);
+    Agents("agents", Icon.Laptop, R.string.tab_agents, R.string.tab_agents_short);
 
     companion object {
         private const val ORDER = "tabs.order"
@@ -43,5 +43,5 @@ enum class Tab(val id: String, val icon: Icon, val title: Int) {
     }
 }
 
-// What a finger just did to the island
+// What a finger just did
 enum class Step { Open, Page, Menu, Close }

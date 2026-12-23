@@ -1,9 +1,9 @@
 package io.github.odlaver.tepi
 
-// One-time codes in any notification: SMS, email, banks
+// One-time codes in any notification
 object Otp {
     private val words = Regex("(?i)(otp|kode|code|c[oó]digo|verifikasi|verification|verify|token|passcode|one[- ]?time|2fa|autentikasi|authentication|aktivasi|activation)")
-    // 4-8 digits, or 3+3 split; not part of a longer number
+    // 4-8 digits, or split 3+3
     private val digits = Regex("(?<![\\d+])(?<!\\d[.,:/])(\\d{3}[- ]\\d{3}|\\d{4,8})(?!\\d|[.,:/]\\d|%)")
     private val money = Regex("(?i)(rp\\.?|idr|usd|\\$|€)\\s?[\\d.,]+")
     private val phone = Regex("(\\+?62|0)8\\d{2}[- ]?\\d{3,4}[- ]?\\d{3,4}")

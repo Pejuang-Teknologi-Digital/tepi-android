@@ -7,7 +7,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.CancellationSignal
 
-// Fingerprint or screen lock before an Allow goes out
+// Fingerprint or lock before an Allow
 class Confirm : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -16,7 +16,7 @@ class Confirm : Activity() {
         val seen = intent.getBooleanExtra(SEEN, false)
         val pc = Listener.instance?.pc
         if (id < 0 || pc == null) { finish(); return }
-        if (Build.VERSION.SDK_INT < 29) { lockScreen(what); return }
+        if (Build.VERSION.SDK_INT < 29) { if (savedInstanceState == null) lockScreen(what); return }
         val b = BiometricPrompt.Builder(this)
             .setTitle(getString(R.string.allow_title))
             .setSubtitle(brief(what))

@@ -9,7 +9,7 @@ import android.content.Context
 import android.service.quicksettings.Tile as QsTile
 import android.service.quicksettings.TileService
 
-// Quick Settings tile: off turns Tepi on, on opens Home
+// Off turns Tepi on, on opens Home
 class Tile : TileService() {
     override fun onStartListening() {
         // Opening the shade revives the listener

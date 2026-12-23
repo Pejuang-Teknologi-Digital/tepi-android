@@ -20,6 +20,10 @@ object Words {
         return title to listOf(Prefs(c).str("pray.city", ""), time(at, c)).filter { it.isNotEmpty() }.joinToString(" · ")
     }
 
+    fun lesson(c: Context, s: ClassSlot): Pair<String, String> =
+        c.getString(if (s.exam) R.string.exam_soon else R.string.class_soon, s.title) to
+            listOf(time(s.start, c), s.room.ifEmpty { if (s.online) "Online" else "" }).filter { it.isNotEmpty() }.joinToString(" · ")
+
     // Follows the 12 or 24 hour setting
     fun time(at: Long, c: Context? = Listener.instance): String =
         (if (c != null) DateFormat.getTimeFormat(c) else java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT)).format(Date(at))

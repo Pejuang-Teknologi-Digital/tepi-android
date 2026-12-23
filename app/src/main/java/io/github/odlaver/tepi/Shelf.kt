@@ -11,20 +11,34 @@ import android.database.MatrixCursor
 import android.net.Uri
 import android.os.ParcelFileDescriptor
 import android.provider.OpenableColumns
+import android.webkit.MimeTypeMap
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 
-class ShelfItem(val id: Long, val text: String?, val name: String?, val mime: String?, val file: String?) {
+// file: our copy; uri: it lives elsewhere
+class ShelfItem(
+    val id: Long, val text: String?, val name: String?, val mime: String?, val file: String?,
+    val uri: String? = null, val way: Int = OWN, val peer: String = "", val size: Long = 0L,
+) {
     val isText get() = text != null
+
+    // Sent from a share: record only
+    val opens get() = file != null || uri != null
+
+    companion object {
+        const val OWN = 0
+        const val IN = 1
+        const val OUT = 2
+    }
 }
 
-// Rak: shared text and files, on the phone only
+// Rak: shared text, files, and laptop transfers
 class Shelf(private val context: Context) {
     private val dir = File(context.filesDir, "shelf").apply { mkdirs() }
     private val sp = context.getSharedPreferences("shelf", Context.MODE_PRIVATE)
 
-    // Island draws this every frame; parse only on change
+    // Drawn every frame; parsed on change
     private var raw: String? = null
     private var parsed: List<ShelfItem> = emptyList()
 
@@ -35,7 +49,7 @@ class Shelf(private val context: Context) {
         parsed = (0 until arr.length()).mapNotNull { i ->
             arr.optJSONObject(i)?.let { o ->
                 fun opt(k: String) = if (o.has(k)) o.optString(k) else null
-                ShelfItem(o.optLong("id"), opt("text"), opt("name"), opt("mime"), opt("file"))
+                ShelfItem(o.optLong("id"), opt("text"), opt("name"), opt("mime"), opt("file"), opt("uri"), o.optInt("way"), o.optString("peer"), o.optLong("size"))
             }
         }
         raw = now
@@ -44,12 +58,28 @@ class Shelf(private val context: Context) {
 
     fun addText(text: String) {
         if (text.isBlank()) return
-        val list = all().filterNot { it.text == text }
-        save(listOf(ShelfItem(System.currentTimeMillis(), text.take(100_000), null, null, null)) + list)
+        put(ShelfItem(stamp(), text.take(100_000), null, null, null)) { it.text == text }
     }
 
-    // Copied in, so the source app may go away
-    fun addFile(uri: Uri): Boolean {
+    // A file that stays where it is
+    fun addLink(name: String, mime: String, uri: Uri?, size: Long, way: Int, peer: String) =
+        put(ShelfItem(stamp(), null, name, mime, null, uri?.toString(), way, peer, size)) { uri != null && it.uri == uri.toString() }
+
+    // Mark the item as sent
+    fun sent(id: Long, peer: String) = synchronized(LOCK) {
+        save(all().map { if (it.id == id) ShelfItem(it.id, it.text, it.name, it.mime, it.file, it.uri, ShelfItem.OUT, peer, it.size) else it })
+    }
+
+    private fun put(item: ShelfItem, same: (ShelfItem) -> Boolean = { false }) = synchronized(LOCK) { save(listOf(item) + all().filterNot(same)) }
+
+    // Ids name files too: never twice
+    private fun stamp(): Long = synchronized(LOCK) {
+        last = maxOf(System.currentTimeMillis(), last + 1)
+        last
+    }
+
+    // Copied in; the source may vanish
+    fun addFile(uri: Uri, peer: String = ""): ShelfItem? {
         val cr = context.contentResolver
         var name = uri.lastPathSegment ?: "file"
         var size = -1L
@@ -61,11 +91,11 @@ class Shelf(private val context: Context) {
                 }
             }
         } catch (_: Exception) { }
-        if (size > MAX_BYTES) return false
-        val id = System.currentTimeMillis()
+        if (size > MAX_BYTES) return null
+        val id = stamp()
         val out = File(dir, id.toString())
         try {
-            val input = cr.openInputStream(uri) ?: return false
+            val input = cr.openInputStream(uri) ?: return null
             input.use { inp ->
                 out.outputStream().use { o ->
                     val buf = ByteArray(64 * 1024)
@@ -77,45 +107,57 @@ class Shelf(private val context: Context) {
                         if (total > MAX_BYTES) break
                         o.write(buf, 0, n)
                     }
-                    if (total > MAX_BYTES) { out.delete(); return false }
+                    if (total > MAX_BYTES) { out.delete(); return null }
                 }
             }
-        } catch (_: Exception) { out.delete(); return false }
-        save(listOf(ShelfItem(id, null, name.replace('/', '_'), cr.getType(uri) ?: "application/octet-stream", out.name)) + all())
-        return true
+        } catch (_: Exception) { out.delete(); return null }
+        val way = if (peer.isEmpty()) ShelfItem.OWN else ShelfItem.IN
+        val mime = cr.getType(uri) ?: MimeTypeMap.getSingleton().getMimeTypeFromExtension(name.substringAfterLast('.', "").lowercase())
+        return ShelfItem(id, null, name.replace('/', '_'), mime ?: "application/octet-stream", out.name, null, way, peer, out.length()).also { put(it) }
     }
 
-    fun remove(item: ShelfItem) {
-        item.file?.let { File(dir, it).delete() }
+    fun remove(item: ShelfItem) = synchronized(LOCK) {
+        forget(item)
         save(all().filterNot { it.id == item.id })
+    }
+
+    // Our copy or our lasting grant
+    private fun forget(item: ShelfItem) {
+        item.file?.let { File(dir, it).delete() }
+        item.uri?.let { try { context.contentResolver.releasePersistableUriPermission(Uri.parse(it), Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) { } }
+    }
+
+    // Moved or deleted files answer false
+    fun there(item: ShelfItem): Boolean {
+        val u = uriOf(item) ?: return false
+        return try { context.contentResolver.query(u, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { it.moveToFirst() } == true } catch (_: Exception) { false }
     }
 
     fun copy(item: ShelfItem) {
         val cm = context.getSystemService(ClipboardManager::class.java)
         if (item.isText) cm.setPrimaryClip(ClipData.newPlainText("Tepi", item.text))
-        else cm.setPrimaryClip(ClipData.newUri(context.contentResolver, item.name, uri(item)))
+        else uriOf(item)?.let { cm.setPrimaryClip(ClipData.newUri(context.contentResolver, item.name, it)) }
     }
 
     fun openIntent(item: ShelfItem): Intent =
-        Intent(Intent.ACTION_VIEW).setDataAndType(uri(item), item.mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        Intent(Intent.ACTION_VIEW).setDataAndType(uriOf(item), item.mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
 
     fun shareIntent(item: ShelfItem): Intent {
         val send = Intent(Intent.ACTION_SEND)
         if (item.isText) send.setType("text/plain").putExtra(Intent.EXTRA_TEXT, item.text)
-        else send.setType(item.mime).putExtra(Intent.EXTRA_STREAM, uri(item)).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        else send.setType(item.mime).putExtra(Intent.EXTRA_STREAM, uriOf(item)).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         return Intent.createChooser(send, null)
     }
 
-    // Stored copy of a file item
-    fun file(item: ShelfItem): File? = item.file?.let { File(dir, it) }?.takeIf { it.exists() }
+    fun uriOf(item: ShelfItem): Uri? =
+        if (item.file != null) Uri.parse("content://${context.packageName}.shelf/${item.file}") else item.uri?.let { Uri.parse(it) }
 
-    fun uriOf(item: ShelfItem) = uri(item)
-
-    private fun uri(item: ShelfItem) = Uri.parse("content://${context.packageName}.shelf/${item.file}")
-
+    // Copies and records are counted apart
     private fun save(list: List<ShelfItem>) {
-        val keep = list.take(MAX_ITEMS)
-        for (gone in list.drop(MAX_ITEMS)) gone.file?.let { File(dir, it).delete() }
+        var mine = 0
+        var links = 0
+        val keep = list.filter { (if (it.isText || it.file != null) ++mine else ++links) <= MAX_ITEMS }
+        if (keep.size < list.size) for (gone in list) if (gone !in keep) forget(gone)
         val arr = JSONArray()
         for (i in keep) {
             val o = JSONObject().put("id", i.id)
@@ -123,6 +165,9 @@ class Shelf(private val context: Context) {
             i.name?.let { o.put("name", it) }
             i.mime?.let { o.put("mime", it) }
             i.file?.let { o.put("file", it) }
+            i.uri?.let { o.put("uri", it) }
+            if (i.way != ShelfItem.OWN) o.put("way", i.way).put("peer", i.peer)
+            if (i.size > 0) o.put("size", i.size)
             arr.put(o)
         }
         sp.edit().putString("items", arr.toString()).apply()
@@ -131,10 +176,14 @@ class Shelf(private val context: Context) {
     companion object {
         const val MAX_BYTES = 25L * 1024 * 1024
         const val MAX_ITEMS = 20
+
+        // Main and the laptop thread both write
+        private val LOCK = Any()
+        private var last = 0L
     }
 }
 
-// Read-only access to shelf files, by grant only
+// Shelf files, read-only, by grant
 class ShelfProvider : ContentProvider() {
     override fun onCreate() = true
 

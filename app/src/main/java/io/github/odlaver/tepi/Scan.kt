@@ -8,16 +8,18 @@ import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 
-// Google code scanner: Play services draws it, so no camera permission
+// Google's scanner needs no camera permission
 object Scan {
     fun available(a: Activity): Boolean = try {
         GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(a) == ConnectionResult.SUCCESS
     } catch (_: Exception) { false }
 
-    fun qr(a: Activity, done: (String?) -> Unit) {
+    // end runs last, whatever happened
+    fun qr(a: Activity, done: (String?) -> Unit, end: () -> Unit = {}) {
         val opts = GmsBarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_QR_CODE).build()
         GmsBarcodeScanning.getClient(a, opts).startScan()
-            .addOnSuccessListener { done(it.rawValue) }
-            .addOnFailureListener { Toast.makeText(a, a.getString(R.string.qr_unavailable), Toast.LENGTH_SHORT).show() }
+            .addOnSuccessListener { done(it.rawValue); end() }
+            .addOnCanceledListener { end() }
+            .addOnFailureListener { Toast.makeText(a, a.getString(R.string.qr_unavailable), Toast.LENGTH_SHORT).show(); end() }
     }
 }

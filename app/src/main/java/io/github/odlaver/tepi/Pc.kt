@@ -31,7 +31,7 @@ import javax.crypto.spec.SecretKeySpec
 class AgentAsk(val id: Int, val agent: String, val project: String, val tool: String, val key: String, val note: String, val detail: String, val flags: List<String>, val brief: Boolean, val cut: Boolean)
 class AgentRun(val project: String, val state: String, val activity: String)
 
-// Tepi on the laptop over the LAN; see src/Phone.cs
+// Tepi on the laptop, over Wi-Fi
 class Pc(private val context: Context, private val vault: Vault, private val prefs: Prefs, private val changed: () -> Unit) {
     private val main = Handler(Looper.getMainLooper())
     private val rng = SecureRandom()
@@ -46,6 +46,7 @@ class Pc(private val context: Context, private val vault: Vault, private val pre
     // One sender: pushes keep their order
     private val out = Executors.newSingleThreadExecutor()
     private val files = Executors.newSingleThreadExecutor()
+    private val sending = Executors.newSingleThreadExecutor()
     private val iconsSent = HashSet<String>()
     // Offers by id|name|size; taken guards both
     private val taken = HashSet<String>()
@@ -60,8 +61,14 @@ class Pc(private val context: Context, private val vault: Vault, private val pre
     @Volatile var online = false
         private set
 
-    // Laptop file arrived: name, saved uri or null
-    var onFile: ((String, Uri?) -> Unit)? = null
+    // Files under way, both directions
+    val moves = Transfers { changed() }
+
+    // Laptop file in; null when failed
+    var onFile: ((Move, Uri?) -> Unit)? = null
+
+    // File sent; null when failed
+    var onSent: ((Move, Parcel?) -> Unit)? = null
 
     val host get() = prefs.str("pc.host", "")
     val name get() = prefs.str("pc.name", "")
@@ -140,7 +147,7 @@ class Pc(private val context: Context, private val vault: Vault, private val pre
         } catch (_: Exception) { null }
     }
 
-    // Laptop must be on the same Wi-Fi; LAN only
+    // Same Wi-Fi only
     fun pair(hostPort: String, code: String): Boolean {
         val h = hostPort.trim()
         val ip = h.substringBefore(':')
@@ -151,7 +158,8 @@ class Pc(private val context: Context, private val vault: Vault, private val pre
         vault.put("pc.key", Base64.encodeToString(k, Base64.NO_WRAP))
         prefs.set("pc.host", h)
         prefs.set("pc.name", r.optString("pc"))
-        start()
+        // The master switch starts it later
+        if (prefs.enabled) start()
         return true
     }
 
@@ -181,6 +189,7 @@ class Pc(private val context: Context, private val vault: Vault, private val pre
         synchronized(iconsSent) { iconsSent.clear() }
         synchronized(taken) { taken.clear(); tries.clear() }
         asks = emptyList(); runs = emptyList()
+        for (m in moves.list) moves.drop(m)
         main.post { changed() }
     }
 
@@ -214,6 +223,8 @@ class Pc(private val context: Context, private val vault: Vault, private val pre
             poll?.let { c -> Thread({ c.disconnect() }, "cut").start() }
             poll = null
         }
+        asks = emptyList()
+        runs = emptyList()
     }
 
     // Screen lit: poll now, skip any pause
@@ -257,6 +268,11 @@ class Pc(private val context: Context, private val vault: Vault, private val pre
             if (r == null) {
                 fails++
                 if (mark(gen, false)) main.post { changed() }
+                // Laptop gone: its questions go too
+                if (fails == 3) {
+                    since = -1
+                    main.post { if (gen == epoch && asks.isNotEmpty()) { asks = emptyList(); changed() } }
+                }
                 // Slower retries when saving power
                 val pause = when { fails < 3 -> 3000L; Power.low(prefs) || !Power.screenOn -> 60_000L; else -> 15_000L }
                 synchronized(gate) { if (gen == epoch && !lit) gate.wait(pause) }
@@ -295,19 +311,39 @@ class Pc(private val context: Context, private val vault: Vault, private val pre
             tries.keys.retainAll(all.keys)
             all.filterKeys { taken.add(it) }
         }
-        for ((offer, o) in fresh) files.execute { pull(offer, o.optInt("id"), o.optString("name"), o.optLong("size")) }
+        for (m in moves.list) if (!m.sending && m.key !in all && m.state != Move.State.Failed) moves.drop(m)
+        for ((offer, o) in fresh) {
+            val id = o.optInt("id")
+            val old = moves.of(offer)
+            val m = old ?: Move(offer, o.optString("name").ifEmpty { "file" }, o.optLong("size"), false, name)
+            m.again = { if (synchronized(taken) { tries.remove(offer); offer in taken }) queue(m, id) else moves.drop(m) }
+            if (old == null) moves.add(m)
+            queue(m, id)
+        }
+    }
+
+    private fun queue(m: Move, id: Int) {
+        moves.set(m, Move.State.Queued)
+        files.execute { pull(m, id) }
     }
 
     // Up to three tries, one per answer
-    private fun failed(offer: String, name: String) {
+    private fun failed(m: Move) {
+        // Cancelled here: the offer stays taken
+        if (m.stop) return
         val last = synchronized(taken) {
-            if (offer !in taken) return
-            val n = (tries[offer] ?: 0) + 1
-            tries[offer] = n
-            if (n < 3) taken.remove(offer)
+            if (m.key !in taken) { moves.drop(m); return }
+            val n = (tries[m.key] ?: 0) + 1
+            tries[m.key] = n
+            if (n < 3) taken.remove(m.key)
             n == 3
         }
-        if (last) main.post { onFile?.invoke(name, null) }
+        if (last) lost(m, R.string.move_cut) else moves.set(m, Move.State.Paused)
+    }
+
+    private fun lost(m: Move, why: Int) {
+        moves.set(m, Move.State.Failed, why)
+        main.post { onFile?.invoke(m, null) }
     }
 
     // seen: the whole request was on screen
@@ -326,7 +362,7 @@ class Pc(private val context: Context, private val vault: Vault, private val pre
         out.execute { if (gen == epoch) key()?.let { call(it, host, "/phone/push", body) } }
     }
 
-    // Every 5%, plug changes, and the low end
+    // Every 5%, plug changes, low end
     fun battery(level: Int, charging: Boolean) {
         if (level < 0) return
         val moved = lastLevel < 0 || kotlin.math.abs(level - lastLevel) >= 5 || charging != lastCharging || (level <= 20 && level != lastLevel)
@@ -355,77 +391,102 @@ class Pc(private val context: Context, private val vault: Vault, private val pre
         if (linked && sendOtp) send(JSONObject().put("otp", JSONObject().put("app", app).put("code", code)))
     }
 
-    // Phone to laptop, in chunks; false on any failure
-    fun sendFile(name: String, size: Long, input: java.io.InputStream): Boolean {
-        val k = key() ?: run { input.close(); return false }
-        try {
-            if (size < 0 || size > MAX) { input.close(); return false }
-            val id = ByteArray(12).also { rng.nextBytes(it) }.joinToString("") { "%02x".format(it) }
-            input.use { s ->
-                val buf = ByteArray(CHUNK)
-                var off = 0L
-                do {
-                    var n = 0
-                    while (n < CHUNK) { val r = s.read(buf, n, CHUNK - n); if (r <= 0) break; n += r }
-                    val body = JSONObject().put("id", id).put("name", name).put("size", size).put("offset", off).put("data", Base64.encodeToString(buf, 0, n, Base64.NO_WRAP))
-                    var r: JSONObject? = null
-                    for (attempt in 0 until 3) { r = call(k, host, "/phone/put", body, 20000); if (r != null) break }
-                    if (r == null || !r.optBoolean("ok") || n == 0) return false
-                    off += n
-                } while (off < size)
+    // Phone to laptop, one file after another
+    fun put(p: Parcel) {
+        val m = Move("out:" + System.nanoTime(), p.name, p.size, true, name)
+        m.end = { p.close() }
+        if (p.repeats) m.again = { moves.set(m, Move.State.Queued); post(m, p) }
+        moves.add(m)
+        post(m, p)
+    }
+
+    private fun post(m: Move, p: Parcel) = sending.execute {
+        if (m.stop) return@execute
+        moves.set(m, Move.State.Running)
+        val ok = m.size <= MAX && try { p.stream().use { push(m, it) } } catch (_: Exception) { false }
+        when {
+            ok -> { p.close(); moves.drop(m); main.post { onSent?.invoke(m, p) } }
+            m.stop -> p.close()
+            else -> {
+                if (!p.repeats) p.close()
+                moves.set(m, Move.State.Failed, if (m.size > MAX) R.string.move_big else if (online) R.string.move_cut else R.string.move_away)
+                main.post { onSent?.invoke(m, null) }
             }
-            return true
-        } catch (_: Exception) { return false }
+        }
+    }
+
+    private fun push(m: Move, s: java.io.InputStream): Boolean {
+        val k = key() ?: return false
+        val id = ByteArray(12).also { rng.nextBytes(it) }.joinToString("") { "%02x".format(it) }
+        val buf = ByteArray(CHUNK)
+        var off = 0L
+        do {
+            var n = 0
+            while (n < CHUNK) { val r = s.read(buf, n, CHUNK - n); if (r <= 0) break; n += r }
+            val body = JSONObject().put("id", id).put("name", m.name).put("size", m.size).put("offset", off).put("data", Base64.encodeToString(buf, 0, n, Base64.NO_WRAP))
+            var r: JSONObject? = null
+            for (attempt in 0 until 3) { if (m.stop) return false; r = call(k, host, "/phone/put", body, 20000); if (r != null) break }
+            if (r == null || !r.optBoolean("ok") || (n == 0 && m.size > 0)) return false
+            off += n
+            m.sent = off
+        } while (off < m.size)
+        return true
     }
 
     // Chunks into a stream; true when whole
-    private fun fetch(k: ByteArray, id: Int, size: Long, os: java.io.OutputStream): Boolean {
+    private fun fetch(k: ByteArray, id: Int, m: Move, os: java.io.OutputStream): Boolean {
         var off = 0L
         while (true) {
             var r: JSONObject? = null
-            for (attempt in 0 until 3) { r = call(k, host, "/phone/get", JSONObject().put("id", id).put("offset", off), 20000); if (r != null) break }
+            for (attempt in 0 until 3) { if (m.stop) return false; r = call(k, host, "/phone/get", JSONObject().put("id", id).put("offset", off), 20000); if (r != null) break }
             if (r == null || !r.optBoolean("ok")) return false
             val data = Base64.decode(r.optString("data"), Base64.NO_WRAP)
             os.write(data)
             off += data.size
-            if (r.optBoolean("done")) return off == size
+            m.sent = off
+            if (r.optBoolean("done")) return off == m.size
         }
     }
 
     // Android 8 and 9: into the shelf
-    private fun pullOld(k: ByteArray, offer: String, id: Int, name: String, size: Long) {
+    private fun pullOld(k: ByteArray, m: Move, id: Int): Uri? {
         val dir = java.io.File(context.cacheDir, "in").apply { mkdirs() }
-        val tmp = java.io.File(dir, name.ifEmpty { "berkas" }.replace('/', '_'))
-        val ok = try { tmp.outputStream().use { fetch(k, id, size, it) } } catch (_: Exception) { false }
-        val shelf = Shelf(context)
-        val uri = if (ok && shelf.addFile(Uri.fromFile(tmp))) shelf.all().maxByOrNull { it.id }?.let { shelf.uriOf(it) } else null
-        tmp.delete()
-        if (uri != null) main.post { onFile?.invoke(name, uri) } else failed(offer, name)
+        val tmp = java.io.File(dir, m.name.replace('/', '_'))
+        try {
+            if (!tmp.outputStream().use { fetch(k, id, m, it) }) return null
+            val shelf = Shelf(context)
+            return shelf.addFile(Uri.fromFile(tmp), m.peer.ifEmpty { host })?.let { shelf.uriOf(it) }
+        } catch (_: Exception) { return null } finally { tmp.delete() }
     }
 
-    // Laptop to phone: into Download/Tepi
-    private fun pull(offer: String, id: Int, name: String, size: Long) {
-        val k = key() ?: return
-        if (size > MAX) return
-        if (Build.VERSION.SDK_INT < 29) { pullOld(k, offer, id, name, size); return }
+    // Into Download/Tepi, visible once whole
+    private fun pullNew(k: ByteArray, m: Move, id: Int): Uri? {
+        val res = context.contentResolver
         val values = ContentValues().apply {
-            put(MediaStore.Downloads.DISPLAY_NAME, name.ifEmpty { "berkas" })
+            put(MediaStore.Downloads.DISPLAY_NAME, m.name)
             put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/Tepi")
             put(MediaStore.Downloads.IS_PENDING, 1)
         }
-        val res = context.contentResolver
-        val uri = try { res.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) } catch (_: Exception) { null }
-        if (uri == null) { failed(offer, name); return }
-        var ok = false
-        try {
-            res.openOutputStream(uri)?.use { os -> ok = fetch(k, id, size, os) }
-            if (ok) res.update(uri, ContentValues().apply { put(MediaStore.Downloads.IS_PENDING, 0) }, null, null)
-        } catch (_: Exception) { ok = false }
-        if (ok) main.post { onFile?.invoke(name, uri) }
-        else {
-            try { res.delete(uri, null, null) } catch (_: Exception) { }
-            failed(offer, name)
-        }
+        val uri = try { res.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) } catch (_: Exception) { null } ?: return null
+        val ok = try {
+            res.openOutputStream(uri)?.use { fetch(k, id, m, it) } == true &&
+                res.update(uri, ContentValues().apply { put(MediaStore.Downloads.IS_PENDING, 0) }, null, null) > 0
+        } catch (_: Exception) { false }
+        if (!ok) try { res.delete(uri, null, null) } catch (_: Exception) { }
+        return if (ok) uri else null
+    }
+
+    // Laptop to phone
+    private fun pull(m: Move, id: Int) {
+        if (m.stop) return
+        val k = key() ?: return
+        if (m.size > MAX) { lost(m, R.string.move_big); return }
+        if (Environment.getExternalStorageDirectory().usableSpace < m.size + SPARE) { lost(m, R.string.move_full); return }
+        moves.set(m, Move.State.Running)
+        val uri = if (Build.VERSION.SDK_INT < 29) pullOld(k, m, id) else pullNew(k, m, id)
+        if (uri == null) { failed(m); return }
+        moves.drop(m)
+        main.post { onFile?.invoke(m, uri) }
     }
 
     // Private ranges only; never the internet
@@ -437,6 +498,7 @@ class Pc(private val context: Context, private val vault: Vault, private val pre
 
     companion object {
         const val MAX = 500L * 1024 * 1024
+        private const val SPARE = 50L * 1024 * 1024
         const val CHUNK = 384 * 1024
     }
 }

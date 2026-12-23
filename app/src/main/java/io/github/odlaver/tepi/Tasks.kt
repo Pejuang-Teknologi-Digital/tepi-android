@@ -39,7 +39,7 @@ class Todoist(private val token: String) {
     fun close(task: Task) = Net.send("POST", "https://api.todoist.com/api/v1/tasks/${task.id}/close", mapOf("Authorization" to "Bearer $token")).ok
 }
 
-// Notion: one data source with a date column
+// Notion: one source with a date column
 class Notion(private val token: String) {
     private fun h() = mapOf("Authorization" to "Bearer $token", "Notion-Version" to VERSION, "Content-Type" to "application/json")
 
@@ -116,7 +116,7 @@ class Notion(private val token: String) {
     }
 }
 
-// iCal feed: events and to-dos in a window, weekly/daily repeats
+// iCal feed: events, to-dos, simple repeats
 object Ical {
     fun fetch(url: String): Pair<List<ClassSlot>, List<Task>>? {
         val u = if (url.startsWith("webcal://")) "https://" + url.removePrefix("webcal://") else url
@@ -179,7 +179,7 @@ object Ical {
 
     private fun unescape(s: String) = s.replace("\\n", " ").replace("\\,", ",").replace("\\;", ";").replace("\\\\", "\\")
 
-    // Value with TZID, Z, or floating local time
+    // TZID, Z, or floating local time
     private fun time(v: Pair<String, String>?): Long? {
         if (v == null) return null
         val (head, value) = v
@@ -196,7 +196,7 @@ object Ical {
         } catch (_: Exception) { null }
     }
 
-    // DAILY or WEEKLY with INTERVAL, COUNT, UNTIL, BYDAY
+    // DAILY or WEEKLY, with the common rules
     private fun repeats(start: Long, rule: String?, from: Long, until: Long): List<Long> {
         if (rule == null) return listOf(start)
         val p = rule.split(';').associate { it.substringBefore('=') to it.substringAfter('=') }

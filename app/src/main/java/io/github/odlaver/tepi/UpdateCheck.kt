@@ -19,7 +19,7 @@ object UpdateCheck {
 
     fun on(p: Prefs) = p.bool("update.notify", true)
 
-    // At most once a day, off the main thread
+    // At most once a day
     fun maybe(c: Context, p: Prefs, found: (Release) -> Unit) {
         if (!on(p) || busy) return
         val now = System.currentTimeMillis()

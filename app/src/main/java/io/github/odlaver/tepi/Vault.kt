@@ -11,14 +11,15 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
-// Secrets sealed by a key that never leaves the Keystore
+// Secrets sealed by a Keystore key
 class Vault(context: Context) {
     private val sp = context.getSharedPreferences("vault", Context.MODE_PRIVATE)
 
     // Keystore is slow: ask once per name
     private val held = ConcurrentHashMap<String, Boolean>()
 
-    fun has(name: String) = held.getOrPut(name) { get(name) != null }
+    // A passing Keystore failure is not remembered
+    fun has(name: String) = held[name] ?: (get(name) != null).also { if (it || !sp.contains(name)) held[name] = it }
 
     private fun key(): SecretKey {
         val ks = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }

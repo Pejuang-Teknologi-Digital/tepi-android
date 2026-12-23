@@ -78,17 +78,26 @@ class NoteRow(private val host: Host, private val notes: Notes, private val open
 // Up to three shelf items as chips
 class ShelfRow(private val host: Host, private val shelf: Shelf, private val picked: (ShelfItem) -> Unit) : HomeRow {
     private var from: List<ShelfItem>? = null
+    private var items: List<ShelfItem> = emptyList()
     private var names: List<String> = emptyList()
     private val boxes = Array(MAX) { RectF() }
 
+    // Bare records open nothing
+    private fun load() {
+        val all = shelf.all()
+        if (all === from) return
+        from = all
+        items = all.filter { it.isText || it.opens }.take(MAX)
+        names = items.map { it.text?.take(80)?.replace('\n', ' ') ?: it.name ?: "file" }
+    }
+
     override val spare get() = 3
     override fun personal() = true
-    override fun visible() = shelf.all().isNotEmpty()
+    override fun visible(): Boolean { load(); return items.isNotEmpty() }
     override fun height(w: Float) = host.ui.dp(12f) + host.ui.s8 + host.ui.btnH
     override fun draw(c: Canvas, r: RectF, a: Float) {
         val ui = host.ui
-        val all = shelf.all()
-        if (all !== from) { from = all; names = all.take(MAX).map { it.text?.take(80)?.replace('\n', ' ') ?: it.name ?: "file" } }
+        load()
         ui.text(c, host.ctx.getString(R.string.shelf), ui.body, r.left, r.top + ui.dp(12f), r.width(), a)
         if (names.isEmpty()) return
         val bw = (r.width() - ui.s8 * (names.size - 1)) / names.size
@@ -102,8 +111,7 @@ class ShelfRow(private val host: Host, private val shelf: Shelf, private val pic
         }
     }
     override fun tap(x: Float, y: Float): Boolean {
-        val all = from ?: return false
-        for (i in names.indices) if (host.ui.hit(boxes[i], x, y)) { host.haptic(); picked(all[i]); return true }
+        for (i in names.indices) if (host.ui.hit(boxes[i], x, y)) { host.haptic(); picked(items[i]); return true }
         return false
     }
 

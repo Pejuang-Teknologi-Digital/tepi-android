@@ -7,13 +7,13 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
-    <!-- Timers and prayer reminders on time while asleep -->
+    <!-- Timers and prayers on time while asleep -->
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
-    <!-- Lyrics as a Live Update, off until chosen -->
+    <!-- Lyrics as a Live Update, opt-in -->
     <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
 
-    <!-- App list for the notification filter; translator for Lite -->
+    <!-- Apps for the filter, translator for Lite -->
     <queries>
         <intent>
             <action android:name="android.intent.action.MAIN" />
@@ -66,7 +66,6 @@
             android:name=".Confirm"
             android:excludeFromRecents="true"
             android:exported="false"
-            android:noHistory="true"
             android:taskAffinity=""
             android:theme="@style/Tepi.Hop" />
 
@@ -142,6 +141,19 @@
             android:theme="@style/Tepi.Hop" />
 
         <activity
+            android:name=".ScanActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:taskAffinity=""
+            android:theme="@style/Tepi.Hop" />
+
+        <!-- Own task: scanning never lands in settings -->
+        <activity
+            android:name="com.google.mlkit.vision.codescanner.internal.GmsBarcodeScanningDelegateActivity"
+            android:excludeFromRecents="true"
+            android:taskAffinity="" />
+
+        <activity
             android:name=".ShareActivity"
             android:excludeFromRecents="true"
             android:exported="true"
@@ -171,7 +183,7 @@
 
         <provider
             android:name=".ShelfProvider"
-            android:authorities="io.github.odlaver.tepi.shelf"
+            android:authorities="${applicationId}.shelf"
             android:exported="false"
             android:grantUriPermissions="true" />
 

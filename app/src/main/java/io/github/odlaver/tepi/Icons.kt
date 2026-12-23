@@ -12,10 +12,10 @@ enum class Icon {
     Play, Pause, Next, Prev, Stop, Plus, Check, Close, Timer, Note, Gear, Home, Hide, Copy, Share, Open, Reply,
     Flag, Music, Lyrics, Bell, Moon, Drop, Eye, Stretch, Bolt, Phone, Headphones, Download, Nav, Camera, Shield,
     Book, Tasks, Shelf, Info, Code, User, Battery, Layers, Hand, Power, Chat, Link, Pin, Trash, Laptop, Globe, Coffee, Chevron, Spark,
-    Search, Lock, Palette, Target, Calendar, Tabs, Key, Torch, Volume, Image, Video, File, Send, Inbox, Up, Down, Scan, Star, Sliders, Phone2, Bulb
+    Search, Lock, Palette, Target, Calendar, Tabs, Key, Torch, Volume, Image, Video, File, Send, Inbox, Up, Down, Scan, Star, Sliders, Phone2, Bulb, Retry, Shot, Keys, Mute, Buzz
 }
 
-// Line icons on a 24-unit grid, drawn with the Ink stroke
+// Line icons on a 24-unit grid
 object Icons {
     private val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
     private val path = Path()
@@ -126,13 +126,18 @@ object Icons {
             Icon.Sliders -> { ln(c, 4f, 7f, 11f, 7f); ln(c, 17f, 7f, 20f, 7f); c.drawCircle(14f, 7f, 2.6f, p); ln(c, 4f, 17f, 7f, 17f); ln(c, 13f, 17f, 20f, 17f); c.drawCircle(10f, 17f, 2.6f, p) }
             Icon.Phone2 -> { rr(c, 6.5f, 2.5f, 17.5f, 21.5f, 3f); ln(c, 10.5f, 5.5f, 13.5f, 5.5f) }
             Icon.Bulb -> { path.reset(); path.moveTo(9f, 16.5f); path.quadTo(9f, 14.5f, 7.5f, 13f); path.cubicTo(4.5f, 9.5f, 6.5f, 3.5f, 12f, 3.5f); path.cubicTo(17.5f, 3.5f, 19.5f, 9.5f, 16.5f, 13f); path.quadTo(15f, 14.5f, 15f, 16.5f); path.close(); c.drawPath(path, p); ln(c, 10f, 20f, 14f, 20f) }
+            Icon.Retry -> { r.set(4.5f, 4.5f, 19.5f, 19.5f); c.drawArc(r, -35f, 290f, false, p); poly(c, 20f, 3.5f, 20f, 8.5f, 15f, 8.5f) }
+            Icon.Shot -> { poly(c, 4f, 8f, 4f, 4f, 8f, 4f); poly(c, 16f, 4f, 20f, 4f, 20f, 8f); poly(c, 20f, 16f, 20f, 20f, 16f, 20f); poly(c, 8f, 20f, 4f, 20f, 4f, 16f); c.drawCircle(12f, 12f, 3.2f, p) }
+            Icon.Keys -> { rr(c, 2.5f, 6f, 21.5f, 18f, 3f); for (i in 0 until 4) ln(c, 6.5f + i * 3.7f, 10f, 6.6f + i * 3.7f, 10f); ln(c, 8f, 14.2f, 16f, 14.2f) }
+            Icon.Mute -> { poly(c, 4f, 9.5f, 7.5f, 9.5f, 12f, 5.5f, 12f, 18.5f, 7.5f, 14.5f, 4f, 14.5f, close = true); ln(c, 16f, 10f, 20.5f, 14.5f); ln(c, 20.5f, 10f, 16f, 14.5f) }
+            Icon.Buzz -> { rr(c, 8f, 4f, 16f, 20f, 2.2f); ln(c, 4.5f, 8.5f, 4.5f, 15.5f); ln(c, 19.5f, 8.5f, 19.5f, 15.5f) }
             Icon.Spark -> { ln(c, 12f, 3f, 12f, 21f); ln(c, 3f, 12f, 21f, 12f); ln(c, 6f, 6f, 18f, 18f); ln(c, 18f, 6f, 6f, 18f) }
         }
         line()
     }
 }
 
-// Icon as a Drawable; optional rounded tile behind it
+// Icon as a Drawable, optional tile
 class IconDrawable(private val icon: Icon, private val color: Int, private val sizePx: Int, private val tile: Int = 0, private val radius: Float = 0f) : Drawable() {
     private val bg = Paint(Paint.ANTI_ALIAS_FLAG)
     private val box = RectF()

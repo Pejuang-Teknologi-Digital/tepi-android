@@ -33,6 +33,7 @@ import io.github.odlaver.tepi.scene.TaskRow
 import io.github.odlaver.tepi.scene.TasksScene
 import io.github.odlaver.tepi.scene.ClockScene
 import io.github.odlaver.tepi.scene.IncomingScene
+import io.github.odlaver.tepi.scene.Knob
 import io.github.odlaver.tepi.scene.NavScene
 import io.github.odlaver.tepi.scene.PrivacyScene
 import io.github.odlaver.tepi.scene.ProgressScene
@@ -40,11 +41,14 @@ import io.github.odlaver.tepi.scene.Glyph
 import io.github.odlaver.tepi.scene.Message
 import io.github.odlaver.tepi.scene.NoteRow
 import io.github.odlaver.tepi.scene.PrayerRow
+import io.github.odlaver.tepi.scene.QuickScene
+import io.github.odlaver.tepi.scene.ShelfActs
 import io.github.odlaver.tepi.scene.ShelfRow
+import io.github.odlaver.tepi.scene.ShelfScene
 import io.github.odlaver.tepi.scene.TimerRow
 import io.github.odlaver.tepi.scene.TimerScene
 
-// Hosts the island: bound by Android while access is on
+// Hosts the island while access is on
 class Listener : NotificationListenerService() {
     var island: Island? = null
         private set
@@ -74,10 +78,12 @@ class Listener : NotificationListenerService() {
     lateinit var live: Live
     lateinit var agenda: Agenda
     lateinit var pc: Pc
+    private lateinit var quick: Quick
     private lateinit var watch: Watch
     private var briefs: BriefScene? = null
     private var privacyScene: PrivacyScene? = null
     private var timerScene: TimerScene? = null
+    private var shelfScene: ShelfScene? = null
     private var translateScene: io.github.odlaver.tepi.scene.TranslateScene? = null
 
     override fun onCreate() {
@@ -98,7 +104,9 @@ class Listener : NotificationListenerService() {
         suruh = Suruh(this, timers, notes, reminders)
         agenda = Agenda(this, prefs, changed = { island?.refresh() }, classSoon = { classSoon(it) })
         pc = Pc(this, agenda.vault, prefs) { island?.refresh() }
-        pc.onFile = { name, uri -> fromLaptop(name, uri) }
+        pc.onFile = { m, uri -> fromLaptop(m, uri) }
+        pc.onSent = { m, p -> toLaptop(m, p) }
+        quick = Quick(this) { island?.refresh() }
         live = Live(this, prefs, { n, pkg -> n.getLargeIcon()?.loadDrawable(this)?.let { bitmap(it) } ?: appIcon(pkg) }, { onLock(it) }) { island?.refresh(); lock?.update() }
         watch = Watch(this, prefs, brief = { k, t -> briefs?.show(k, t) }, lowBattery = { lowBattery(it) }, battery = { l, c ->
             pc.battery(l, c)
@@ -121,6 +129,8 @@ class Listener : NotificationListenerService() {
         if (wasLit) {
             reminders.wake()
             agenda.wake()
+            // The key may have been unreadable before
+            pc.start()
             pc.wake()
             ensureIsland()
             checkUpdate()
@@ -169,7 +179,7 @@ class Listener : NotificationListenerService() {
         island?.show(Message("tepi.update", getString(R.string.update_found, rel.version), getString(R.string.update_tap), appIcon(packageName), UpdateCheck.open(this, rel)))
     }
 
-    // Start or pause everything after the master switch
+    // Follow the master switch
     fun applyEnabled() {
         if (prefs.enabled) {
             // Flips before this were not heard
@@ -246,7 +256,10 @@ class Listener : NotificationListenerService() {
 
     // Overlay access may come later: retry
     fun ensureIsland() {
-        if (!prefs.enabled || island != null) return
+        if (!prefs.enabled) return
+        val old = island
+        // Overlay access came later: bars become visible
+        if (old != null) { if (old.trusted && !old.seesBars && Settings.canDrawOverlays(this)) rehost(); return }
         val m = media ?: return
         val v = verse ?: return
         val access = Access.instance
@@ -362,7 +375,17 @@ class Listener : NotificationListenerService() {
         isl.register(agendaTab)
         isl.register(io.github.odlaver.tepi.scene.PrayerTab(isl, reminders) { section(Section.REMINDERS) })
         isl.register(io.github.odlaver.tepi.scene.NotesTab(isl, notes, { newNote() }) { open(Items::class.java, Items.NOTES) })
-        isl.register(io.github.odlaver.tepi.scene.ShelfTab(isl, shelf, { picked(it) }) { open(Items::class.java, Items.SHELF) })
+        val sh = ShelfScene(isl, shelf, pc, ShelfActs(
+            pick = { picked(it) },
+            share = { isl.open(shelf.shareIntent(it)) },
+            push = { Sender.item(this, shelf, it) },
+            send = { go(android.content.Intent(this, PickSendActivity::class.java)) },
+            link = { section(Section.CONNECT) },
+            all = { open(Items::class.java, Items.SHELF) },
+        ))
+        shelfScene = sh
+        isl.register(sh)
+        isl.register(QuickScene(isl, quick, knobs(isl)))
         isl.register(io.github.odlaver.tepi.scene.AgentsTab(isl, pc))
         isl.home.rows.add(TaskRow(isl, agenda, agendaTab))
         isl.home.rows.add(NoteRow(isl, notes) { open(Items::class.java, Items.NOTES) })
@@ -373,7 +396,26 @@ class Listener : NotificationListenerService() {
         isl.menuExtras.add { Action(getString(R.string.t_timer), icon = Icon.Timer) { isl.expand(ts) } }
         isl.menuExtras.add { Access.instance?.let { a -> Action(getString(R.string.bank_mode), icon = Icon.Shield) { a.stepAside(null) } } }
         isl.menuExtras.add { Action(getString(R.string.note_new), icon = Icon.Note, personal = true) { newNote() } }
-        isl.menuExtras.add { Action(getString(R.string.suruh), icon = Icon.Spark) { ask() } }
+        isl.menuExtras.add { Action(getString(R.string.suruh), icon = Icon.Keys) { ask() } }
+    }
+
+    // Switches on the controls page
+    private fun knobs(isl: Island): List<Knob> {
+        // Panel gone first
+        fun out(i: android.content.Intent) { isl.collapse(); isl.open(i) }
+        return listOf(
+            Knob({ Icon.Torch }, { if (quick.torch) R.string.k_torch_on else R.string.k_torch }, { quick.torch }, { quick.lamp != null }) { quick.flip() },
+            Knob({ when (quick.ringer) { AudioManager.RINGER_MODE_SILENT -> Icon.Mute; AudioManager.RINGER_MODE_VIBRATE -> Icon.Buzz; else -> Icon.Bell } },
+                { when (quick.ringer) { AudioManager.RINGER_MODE_SILENT -> R.string.b_silent; AudioManager.RINGER_MODE_VIBRATE -> R.string.b_vibrate; else -> R.string.b_ring } },
+                { quick.ringer != AudioManager.RINGER_MODE_NORMAL }) { if (!quick.ring()) out(android.content.Intent(Settings.ACTION_SOUND_SETTINGS)) },
+            Knob({ if (isl.awake) Icon.Eye else Icon.Hide }, { if (isl.awake) R.string.k_awake_on else R.string.k_awake }, { isl.awake }) { isl.awake = !isl.awake },
+            Knob({ Icon.Shot }, { R.string.k_shot }, shows = { quick.acts }) { isl.collapse(); main.postDelayed({ quick.shoot() }, SHOT_MS) },
+            Knob({ Icon.Scan }, { R.string.scan_qr }) { out(android.content.Intent(this, ScanActivity::class.java)) },
+            Knob({ Icon.Camera }, { R.string.k_camera }) { out(android.content.Intent(android.provider.MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)) },
+            Knob({ Icon.Globe }, { R.string.k_net }) { out(android.content.Intent(if (Build.VERSION.SDK_INT >= 29) Settings.Panel.ACTION_INTERNET_CONNECTIVITY else Settings.ACTION_WIFI_SETTINGS)) },
+            Knob({ Icon.Lock }, { R.string.k_lock }, shows = { quick.acts }) { isl.collapse(); quick.lock() },
+            Knob({ Icon.Keys }, { R.string.suruh }) { ask() },
+        )
     }
 
     // Suruh Tepi: typed, offline
@@ -415,7 +457,20 @@ class Listener : NotificationListenerService() {
         if (item.isText) {
             shelf.copy(item)
             alert(Alert("shelf", getString(R.string.copied), item.text!!.take(80), Glyph.Check, ms = 2500, short = getString(R.string.copied)))
-        } else island?.open(shelf.openIntent(item))
+            return
+        }
+        // Cloud files answer slowly
+        Thread({
+            val there = shelf.there(item)
+            main.post { if (there) island?.open(shelf.openIntent(item)) else lost(item) }
+        }, "shelf").start()
+    }
+
+    private fun lost(item: ShelfItem) {
+        shelf.remove(item)
+        val title = getString(R.string.shelf_gone)
+        alert(Alert("shelf", title, item.name.orEmpty(), Glyph.Bell, ms = 4000, short = title))
+        island?.refresh()
     }
 
     private fun alert(a: Alert) {
@@ -426,8 +481,7 @@ class Listener : NotificationListenerService() {
     // Sound, plus an entry if unseen
     private fun ring(a: Alert, secret: Boolean = false) {
         alert(a)
-        val seen = alerts?.let { island?.shows(it.priority, a.key in LOUD) } == true
-        val stay = if (seen) a.ms else 0L
+        val stay = if (alerts?.up(a) == true) a.ms else 0L
         // Newer timer or prayer replaces older
         if (a.key in LOUD) Bell.tell(this, a.title, a.body, stay, secret, a.key) else Bell.tell(this, a.title, a.body, stay, secret)
     }
@@ -441,13 +495,15 @@ class Listener : NotificationListenerService() {
     }
 
     private fun classSoon(s: ClassSlot) {
-        val where = listOf(Words.time(s.start), s.room.ifEmpty { if (s.online) "Online" else "" }).filter { it.isNotEmpty() }.joinToString(" \u00b7 ")
+        val (title, where) = Words.lesson(this, s)
         val acts = s.url?.let { u -> listOf(Action(getString(R.string.join), primary = true, icon = Icon.Open) {
             island?.open(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(u)))
         }) } ?: emptyList()
-        val card = Alert("class:${s.start}:${s.title}", getString(if (s.exam) R.string.exam_soon else R.string.class_soon, s.title), where, Glyph.Book, acts, 10_000, short = getString(R.string.short_class))
-        // Silent while someone looks, as before
-        if (Power.screenOn) alert(card) else ring(card, secret = true)
+        val card = Alert("class:${s.start}:${s.title}", title, where, Glyph.Book, acts, 10_000, short = getString(R.string.short_class))
+        if (!Power.screenOn) { ring(card, secret = true); return }
+        // Silent while lit, noted when unread
+        alert(card)
+        if (alerts?.up(card) != true) Bell.note(this, title, where, s.start - System.currentTimeMillis(), secret = true)
     }
 
     private fun lowBattery(level: Int) {
@@ -456,27 +512,77 @@ class Listener : NotificationListenerService() {
 
     override fun onNotificationRemoved(sbn: StatusBarNotification) {
         live.removed(sbn.key)
+        island?.messages?.gone(sbn.key)
         if (forwarded.remove(sbn.key)) pc.removed(sbn.key)
     }
 
-    // Laptop sent a file; it sits in Download/Tepi
-    private fun fromLaptop(name: String, uri: android.net.Uri?) {
-        val title = getString(if (uri == null) R.string.pc_file_failed else R.string.pc_file_in)
-        if (uri == null) { alert(Alert("pc", title, name, Glyph.Bell, ms = 4000, short = title)); return }
-        val open = Action(getString(R.string.open), primary = true, icon = Icon.Open) {
-            val type = contentResolver.getType(uri) ?: "*/*"
-            island?.open(android.content.Intent(android.content.Intent.ACTION_VIEW).setDataAndType(uri, type).addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION))
+    // Finished since the last card, each way
+    private val came = ArrayList<String>()
+    private val went = ArrayList<String>()
+
+    // Laptop files sit in Download/Tepi
+    private fun fromLaptop(m: Move, uri: android.net.Uri?) {
+        if (uri == null) missed(m, R.string.pc_file_failed)
+        else {
+            // Android 8 and 9 already copied it
+            if (Build.VERSION.SDK_INT >= 29) shelf.addLink(m.name, contentResolver.getType(uri) ?: "application/octet-stream", uri, m.size, ShelfItem.IN, m.peer)
+            came.add(m.name)
         }
-        alert(Alert("pc", title, name, Glyph.Check, listOf(open), 8000, short = title))
+        told(came, false, R.string.pc_file_in, R.plurals.files_in)
     }
 
-    // Send to laptop finished
-    fun sentToLaptop(ok: Boolean, name: String) {
-        val title = getString(if (ok) R.string.pc_sent else R.string.pc_send_failed)
-        alert(Alert("pc", title, name, if (ok) Glyph.Check else Glyph.Bell, ms = 4000, short = title))
+    private fun toLaptop(m: Move, p: Parcel?) {
+        if (p == null) missed(m, R.string.pc_send_failed)
+        else {
+            if (p.item != 0L) shelf.sent(p.item, m.peer) else shelf.addLink(p.name, p.mime, p.uri, p.size, ShelfItem.OUT, m.peer)
+            went.add(m.name)
+        }
+        told(went, true, R.string.pc_sent, R.plurals.files_out)
     }
 
-    // Codes from any app; never the notification itself
+    // One card per batch
+    private fun told(names: ArrayList<String>, out: Boolean, one: Int, many: Int) {
+        if (names.isEmpty() || pc.moves.list.any { it.busy && it.sending == out }) return
+        val n = names.size
+        val body = names.joinToString(", ")
+        names.clear()
+        island?.refresh()
+        if (island?.reads(shelfScene) == true) return
+        val title = if (n == 1) getString(one) else resources.getQuantityString(many, n, n)
+        val item = shelf.all().firstOrNull()
+        val acts = when {
+            n > 1 -> listOf(Action(getString(R.string.shelf_open), primary = true, icon = Icon.Shelf) { shelfScene?.let { island?.expand(it) } })
+            !out && item?.opens == true -> listOf(
+                Action(getString(R.string.open), primary = true, icon = Icon.Open) { picked(item) },
+                Action(getString(R.string.share), icon = Icon.Share) { island?.open(shelf.shareIntent(item)) },
+            )
+            else -> emptyList()
+        }
+        alert(Alert(if (out) "pc.out" else "pc.in", title, body, Glyph.Check, acts, if (acts.isEmpty()) 4000 else 8000, short = title))
+    }
+
+    private fun missed(m: Move, what: Int) {
+        if (island?.reads(shelfScene) == true) return
+        val title = getString(what)
+        val acts = m.again?.let { listOf(Action(getString(R.string.retry), primary = true, icon = Icon.Retry) { it() }) } ?: emptyList()
+        alert(Alert("pc.bad", title, "${m.name} \u00b7 ${getString(m.why)}", Glyph.Bell, acts, 8000, short = title))
+    }
+
+    // From the island's QR button
+    fun scanned(raw: String) {
+        // Filled in, never linked on its own
+        if (pc.parseLink(raw) != null) { go(android.content.Intent(this, Section::class.java).putExtra(Section.MODE, Section.CONNECT).putExtra(Section.LINK, raw)); return }
+        val web = raw.startsWith("http://", true) || raw.startsWith("https://", true)
+        val copy = Action(getString(R.string.copy), primary = !web, icon = Icon.Copy) {
+            try { getSystemService(android.content.ClipboardManager::class.java).setPrimaryClip(android.content.ClipData.newPlainText("Tepi", raw)) } catch (_: Exception) { }
+        }
+        val more = if (web) Action(getString(R.string.open), primary = true, icon = Icon.Open) { island?.open(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(raw))) }
+        else Action(getString(R.string.save), icon = Icon.Shelf) { shelf.addText(raw) }
+        val title = getString(R.string.qr_read)
+        alert(Alert("qr", title, raw.take(200), Glyph.Check, if (web) listOf(more, copy) else listOf(copy, more), 20_000, short = title))
+    }
+
+    // Codes only, never the notification itself
     private fun otpFrom(sbn: StatusBarNotification, island: Boolean): String? {
         val x = sbn.notification.extras
         val parts = listOf(x.getCharSequence(Notification.EXTRA_TITLE), x.getCharSequence(Notification.EXTRA_TEXT), x.getCharSequence(Notification.EXTRA_BIG_TEXT),
@@ -505,13 +611,13 @@ class Listener : NotificationListenerService() {
         if (id != 0) sys.getString(id) else null
     }
 
-    // Never on the lock screen, never when content is hidden
+    // Not while locked or content is hidden
     private fun offerCode(app: String, code: String) {
         if (!prefs.bool("otp.island", true) || !prefs.notifContent || keyguard.isKeyguardLocked) return
         val copy = Action(getString(R.string.copy), primary = true, icon = Icon.Copy) {
             val cm = getSystemService(android.content.ClipboardManager::class.java)
             val clip = android.content.ClipData.newPlainText(app, code)
-            // Keep the code out of keyboard clipboard history
+            // Keep codes out of clipboard history
             clip.description.extras = android.os.PersistableBundle().apply { putBoolean("android.content.extra.IS_SENSITIVE", true) }
             try { cm.setPrimaryClip(clip) } catch (_: Exception) { }
         }
@@ -546,8 +652,10 @@ class Listener : NotificationListenerService() {
     private fun prayAlert(i: Int, at: Long, now: Boolean) {
         val (title, body) = Words.prayer(this, i, at, now)
         val card = Alert("pray", title, body, Glyph.Moon, ms = if (now) 10_000 else 7000)
-        // The early notice never made a sound
-        if (now) ring(card) else alert(card)
+        if (now) { ring(card); return }
+        // The early notice never makes a sound
+        alert(card)
+        if (alerts?.up(card) != true) Bell.note(this, title, body, at - System.currentTimeMillis(), tag = "pray")
     }
 
     private fun nudge(n: Nudge) {
@@ -641,7 +749,7 @@ class Listener : NotificationListenerService() {
         if (!shown.fresh(sbn, title, text, conv(n, title))) return
 
         Banners.note(prefs, sbn.packageName, rank)
-        // Android pops it up, or Do Not Disturb holds it: stay small
+        // Android shows or silences it: stay small
         val dnd = rank != null && !rank.matchesInterruptionFilter()
         val quiet = dnd || (Banners.systemOwns(prefs) && Banners.systemPeeks(rank, locked))
         val reveal = prefs.notifContent && !locked
@@ -682,8 +790,7 @@ class Listener : NotificationListenerService() {
     private fun conv(n: Notification, title: String): String =
         n.extras.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE)?.toString()?.trim()?.takeIf { it.isNotEmpty() } ?: title
 
-    // MessagingStyle: newest message wins
-    // Chat apps put the account in EXTRA_TITLE; the sender is in the message
+    // Newest message; EXTRA_TITLE may be the account
     private fun chat(n: Notification): Pair<String, String> {
         val x = n.extras
         val conv = x.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE)?.toString()?.trim()?.takeIf { it.isNotEmpty() }
@@ -737,6 +844,9 @@ class Listener : NotificationListenerService() {
         private val LOUD = setOf("timer", "pray")
         private val WAITS = longArrayOf(1000, 5000, 30_000)
 
+        // Panel gone before the picture
+        private const val SHOT_MS = 600L
+
         const val SINCE = "listener.on"
         const val UNTIL = "listener.off"
         const val OTP_READ = "otp.at"
@@ -769,6 +879,7 @@ class Listener : NotificationListenerService() {
             val l = instance ?: return false
             l.ensureIsland()
             val t = l.translateScene ?: return false
+            if (l.island?.shows(t.priority, false) != true) return false
             t.show(src, out, pair)
             return true
         }
@@ -776,10 +887,18 @@ class Listener : NotificationListenerService() {
         // Shelf saved: tell through the island
         fun shelved(msg: String): Boolean {
             val l = instance ?: return false
-            if (l.island == null) return false
+            val al = l.alerts
+            if (al == null || l.island?.shows(al.priority, false) != true) return false
             l.alert(Alert("shelf", msg, "", Glyph.Check, ms = 2500))
             return true
         }
+
+        // File progress is on the island
+        fun showsMoves(): Boolean {
+            val l = instance ?: return false
+            return l.shelfScene?.let { l.island?.shows(it.priority, false) } == true
+        }
+
         var connected = false
             private set
 

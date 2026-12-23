@@ -18,8 +18,6 @@ import io.github.odlaver.tepi.Pc
 import io.github.odlaver.tepi.Prayer
 import io.github.odlaver.tepi.R
 import io.github.odlaver.tepi.Reminders
-import io.github.odlaver.tepi.Shelf
-import io.github.odlaver.tepi.ShelfItem
 import io.github.odlaver.tepi.Task
 import io.github.odlaver.tepi.Ui
 import java.text.DateFormat
@@ -145,7 +143,6 @@ class AgendaTab(host: Host, private val agenda: Agenda, private val connect: () 
     override val id = "agenda"
     override val personal = true
     override val priority = 30
-    override val order = 3
 
     private val hm = DateFormat.getTimeInstance(DateFormat.SHORT)
     private var slots: List<ClassSlot> = emptyList()
@@ -198,7 +195,7 @@ class AgendaTab(host: Host, private val agenda: Agenda, private val connect: () 
     override fun drawPanel(c: Canvas, r: RectF, a: Float) {
         load()
         taps.clear()
-        var y = head(c, r, Icon.Book, host.ctx.getString(R.string.tab_agenda), count, a)
+        var y = head(c, r, Icon.Calendar, host.ctx.getString(R.string.tab_agenda), count, a)
         if (!linked) {
             empty(c, r, y, R.string.agenda_empty, a)
             chip(c, r, y + ui.dp(36f) + ui.s12, END, R.string.connect_now, Icon.Link, true, a)
@@ -226,7 +223,6 @@ class AgendaTab(host: Host, private val agenda: Agenda, private val connect: () 
 class PrayerTab(host: Host, private val rem: Reminders, private val setup: () -> Unit) : TabScene(host) {
     override val id = "prayer"
     override val priority = 25
-    override val order = 4
 
     private val hm = DateFormat.getTimeInstance(DateFormat.SHORT)
     private var city: City? = null
@@ -305,7 +301,6 @@ class NotesTab(host: Host, private val notes: Notes, private val add: () -> Unit
     override val id = "notes"
     override val personal = true
     override val priority = 15
-    override val order = 6
 
     private var from: List<Note>? = null
     private var lines: List<Line> = emptyList()
@@ -347,57 +342,11 @@ class NotesTab(host: Host, private val notes: Notes, private val add: () -> Unit
     }
 }
 
-class ShelfTab(host: Host, private val shelf: Shelf, private val pick: (ShelfItem) -> Unit, private val all: () -> Unit) : TabScene(host) {
-    override val id = "shelf"
-    override val personal = true
-    override val priority = 10
-    override val order = 7
-
-    private var from: List<ShelfItem> = emptyList()
-    private var lines: List<Line> = emptyList()
-    private var count = ""
-
-    private fun load() {
-        val list = shelf.all()
-        if (list === from) return
-        from = list
-        count = if (list.isEmpty()) "" else list.size.toString()
-        lines = list.take(3).map {
-            Line(it.text?.take(LONG)?.replace('\n', ' ') ?: it.name ?: "file", host.ctx.getString(if (it.isText) R.string.shelf_text else R.string.shelf_file))
-        }
-    }
-
-    private fun shown() = fits(lines.size, top + ui.s8 + ui.btnH)
-
-    override fun panelHeight(w: Float): Float {
-        load()
-        return top + (if (lines.isEmpty()) ui.dp(36f) else shown() * rowH) + ui.s8 + ui.btnH
-    }
-
-    override fun drawPanel(c: Canvas, r: RectF, a: Float) {
-        load()
-        taps.clear()
-        var y = head(c, r, Icon.Shelf, host.ctx.getString(R.string.shelf), count, a)
-        if (lines.isEmpty()) { empty(c, r, y, R.string.shelf_tab_empty, a); y += ui.dp(36f) }
-        for (i in 0 until shown()) {
-            item(c, r, y, lines[i], a, row = i, icon = if (from[i].isText) Icon.Copy else Icon.Open, act = i)
-            y += rowH
-        }
-        chip(c, r, y + ui.s8, END, R.string.see_all, Icon.Tasks, false, a)
-    }
-
-    override fun hit(id: Int) {
-        if (id == END) { all(); host.collapse(); return }
-        from.getOrNull(id)?.let { pick(it) }
-    }
-}
-
 // Agent sessions on the laptop
 class AgentsTab(host: Host, private val pc: Pc) : TabScene(host) {
     override val id = "agents"
     override val personal = true
     override val priority = 12
-    override val order = 5
 
     private var from: List<AgentRun>? = null
     private var lines: List<Line> = emptyList()

@@ -16,7 +16,7 @@ import com.google.mlkit.nl.translate.Translation
 import com.google.mlkit.nl.translate.TranslatorOptions
 import java.util.Locale
 
-// On-device translation; models download once, text never leaves
+// On-device translation; text never leaves the phone
 object Translator {
     fun available(context: Context) = true
 

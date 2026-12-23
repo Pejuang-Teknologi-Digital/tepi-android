@@ -32,16 +32,19 @@ class Glass(private val ui: Ui, private val prefs: Prefs) {
     private var liquid = false
     private var frost = false
     private var solid = 255
+    private var dense = 255
     private var backdrop: Bitmap? = null
     private var poolOf = 0
 
     // Second edge inside the first
     val thick get() = liquid || frost
 
-    fun style(dark: Boolean, base: Int, material: String) {
+    // Open panels are denser than pills
+    fun style(dark: Boolean, base: Int, material: String, panel: Float) {
         liquid = material == "liquid"
         frost = material == "frost"
         solid = prefs.opacity * 255 / 100
+        dense = max(solid, (panel * 255).toInt())
         body.color = base
         body.shader = if (thick) LinearGradient(0f, 0f, 0f, 1f, shade(base, if (dark) 0.04f else 0.02f), shade(base, if (dark) 0f else -0.02f), Shader.TileMode.CLAMP) else null
         veil.shader = LinearGradient(0f, 0f, 0f, 1f, intArrayOf(base, clear(base, VEIL)), floatArrayOf(0f, 1f), Shader.TileMode.CLAMP)
@@ -53,7 +56,7 @@ class Glass(private val ui: Ui, private val prefs: Prefs) {
         sweep.shader = LinearGradient(0f, 0f, 1f, 0.35f, intArrayOf(Color.TRANSPARENT, Color.argb(if (dark) 44 else 120, 255, 255, 255), Color.TRANSPARENT),
             null, Shader.TileMode.CLAMP)
         rim.strokeWidth = ui.dp(1f)
-        // Specular edge: bright corner, quiet sides, softer far corner
+        // Edge light: bright corner, quiet sides
         rim.shader = if (liquid) LinearGradient(0f, 0f, 1f, 1f, intArrayOf(
             if (dark) Color.argb(170, 255, 255, 255) else Color.argb(240, 255, 255, 255),
             if (dark) Color.argb(16, 255, 255, 255) else Color.argb(28, 0, 0, 0),
@@ -80,7 +83,7 @@ class Glass(private val ui: Ui, private val prefs: Prefs) {
         val w = max(1f, now.width())
         val h = max(1f, now.height())
         body.shader?.let { m.setScale(1f, h); m.postTranslate(0f, now.top); it.setLocalMatrix(m) }
-        body.alpha = (solid * a).toInt()
+        body.alpha = ((solid + (dense - solid) * open) * a).toInt()
         c.drawPath(shape, body)
         val art = backdrop
         if (art != null && music > 0.01f) {
@@ -123,7 +126,7 @@ class Glass(private val ui: Ui, private val prefs: Prefs) {
         }
         if (!thick && !edged) return
         rim.shader?.let { m.setScale(w, h); m.postTranslate(now.left, now.top); it.setLocalMatrix(m) }
-        // Inner half of a wide stroke: light inside the glass
+        // Inner half of a wide stroke
         if (liquid) {
             c.save()
             c.clipPath(shape)

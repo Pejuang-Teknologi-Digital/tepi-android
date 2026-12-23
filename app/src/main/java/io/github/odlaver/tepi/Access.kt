@@ -27,7 +27,7 @@ class Access : AccessibilityService() {
     override fun onServiceConnected() {
         instance = this
         Prefs(this).set(PAUSED, false)
-        // Events from bank apps only, window changes only
+        // Window changes of bank apps only
         serviceInfo = serviceInfo.apply {
             eventTypes = AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
             packageNames = BANKS
@@ -105,7 +105,7 @@ class Access : AccessibilityService() {
 
         fun paused(c: Context) = instance == null && Prefs(c).bool(PAUSED, false)
 
-        // Tepi's own switch when the system offers it
+        // Tepi's own switch, if offered
         fun openSettings(c: Context) {
             val me = ComponentName(c, Access::class.java).flattenToString()
             val direct = Intent("android.settings.ACCESSIBILITY_DETAILS_SETTINGS").putExtra(Intent.EXTRA_COMPONENT_NAME, me)

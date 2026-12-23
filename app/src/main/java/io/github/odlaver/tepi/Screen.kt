@@ -104,7 +104,7 @@ class Screen(private val view: View, private val display: Display, private val u
     // A visible bar proves one exists
     fun sawBar() { seenBar = true; barKnown = true }
 
-    // Android 9 reports it from the window's corner
+    // Android 9 counts from the window
     private val pie = RectF()
     private var pieAt = -1
 
@@ -180,7 +180,7 @@ class Screen(private val view: View, private val display: Display, private val u
 
     private fun onLens(found: RectF) {
         hole.set(found)
-        // Bar down from the edge: a round hole inside
+        // Strip from the edge, hole inside
         if (hole.top <= 1f && hole.height() > hole.width() * 1.4f) {
             val rr = hole.width() / 2
             val cy = hole.height() / 2

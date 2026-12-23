@@ -101,7 +101,7 @@ class AgentScene(host: Host, private val pc: Pc) : Scene(host) {
         when (id) {
             DENY -> pc.decide(it.id, "deny")
             READ -> host.open(Intent(host.ctx, Request::class.java).putExtra(Confirm.ID, it.id))
-            else -> host.open(Intent(host.ctx, Confirm::class.java).putExtra(Confirm.ID, it.id).putExtra(Confirm.WHAT, it.key))
+            else -> host.open(Intent(host.ctx, Confirm::class.java).putExtra(Confirm.ID, it.id).putExtra(Confirm.WHAT, it.key).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK))
         }
         return true
     }

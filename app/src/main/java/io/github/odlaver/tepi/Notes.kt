@@ -10,8 +10,7 @@ class Note(val text: String, val at: Long, val pinned: Boolean)
 class Notes(context: Context) {
     private val sp = context.getSharedPreferences("notes", Context.MODE_PRIVATE)
 
-    // Island draws this every frame; parse only on change
-    // Prefs hand back the same String until written
+    // Drawn every frame; parsed on change
     private var raw: String? = null
     private var parsed: List<Note> = emptyList()
 

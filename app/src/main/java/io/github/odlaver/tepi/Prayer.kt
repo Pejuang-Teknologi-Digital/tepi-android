@@ -32,7 +32,7 @@ object Prayer {
 
     fun city(name: String) = cities.firstOrNull { it.name == name }
 
-    // Kemenag: Fajr 20°, Isha 18°, Asr 1x; epoch millis
+    // Kemenag angles, times in epoch millis
     fun forDay(day: Calendar, c: City): LongArray {
         val y = day.get(Calendar.YEAR)
         val m = day.get(Calendar.MONTH) + 1
@@ -47,7 +47,7 @@ object Prayer {
             angleTime(jd, 18.0, 18 / 24.0, false, c.lat),
         )
         val safety = intArrayOf(2, -2, 2, 2, 2, 2)
-        // Midnight of that day in the city's own zone
+        // Midnight in the city's own zone
         val utcMidnight = Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC")).apply {
             clear(); set(y, m - 1, d, 0, 0, 0)
         }.timeInMillis - c.tz * 3_600_000L
@@ -61,7 +61,7 @@ object Prayer {
         }
     }
 
-    // Panels draw these every frame; the sun moves daily
+    // Drawn every frame, computed once a day
     private var memoCity: City? = null
     private var memoFrom = 0L
     private var memoTo = 0L
@@ -82,7 +82,7 @@ object Prayer {
         return memo
     }
 
-    // Next alerted prayer index and time; skips Terbit
+    // Next alerted prayer; skips sunrise
     fun next(c: City, nowMs: Long = System.currentTimeMillis()): Pair<Int, Long> {
         val times = today(c, nowMs)
         for (i in 0 until 6) if (i != 1 && times[i] > nowMs) return i to times[i]

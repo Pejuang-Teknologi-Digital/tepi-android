@@ -76,7 +76,7 @@ class Reminders(private val context: Context, private val prefs: Prefs, private 
         if (offSince == 0L) offSince = SystemClock.elapsedRealtime()
     }
 
-    // From an alarm: run before the wakelock drops
+    // From an alarm: before the wakelock drops
     fun now() { if (on) check() }
 
     fun once(at: Long, text: String) {
@@ -136,7 +136,7 @@ class Reminders(private val context: Context, private val prefs: Prefs, private 
         }
     }
 
-    // Checks run every 30 s; the alarm only on change
+    // Alarm is set again only on change
     private var prayAt = -1L
     private fun armPray(at: Long) {
         if (at == prayAt) return

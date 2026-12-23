@@ -14,7 +14,7 @@ import java.util.Locale
 import kotlin.math.max
 import kotlin.math.min
 
-// A block on Home, fed by a feature
+// One block on Home
 interface HomeRow {
     fun visible(): Boolean
 
@@ -192,7 +192,7 @@ class HomeScene(host: Host, private val actions: () -> List<Action>) : Scene(hos
     }
 }
 
-// Grid of quick actions from a long press
+// Quick actions from a long press
 class MenuScene(host: Host, private val items: () -> List<Action>) : Scene(host) {
     override val id = "menu"
     private val boxes = ArrayList<RectF>()

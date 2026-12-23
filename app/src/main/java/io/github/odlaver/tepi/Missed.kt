@@ -30,7 +30,10 @@ object Missed {
                 // Early notice is silent, gone on time
                 if (due) Bell.tell(c, title, body, 0L, tag = "pray") else Bell.note(c, title, body, at - now, tag = "pray")
             })
-            // Classes are not stored; rebind fetches them
+            Wake.CLASS -> {
+                val (title, body) = Words.lesson(c, Agenda.missed(p) ?: return)
+                Bell.tell(c, title, body, 0L, secret = true)
+            }
         }
     }
 }

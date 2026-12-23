@@ -11,6 +11,7 @@ import android.os.Looper
 import android.os.SystemClock
 import io.github.odlaver.tepi.Beat
 import io.github.odlaver.tepi.Brief
+import io.github.odlaver.tepi.Icon
 import io.github.odlaver.tepi.Live
 import io.github.odlaver.tepi.LiveItem
 import io.github.odlaver.tepi.LiveKind
@@ -296,6 +297,8 @@ abstract class LiveScene(host: Host, protected val live: Live, private val kind:
 
 class IncomingScene(host: Host, live: Live) : LiveScene(host, live, LiveKind.Incoming) {
     override val id = "incoming"
+    override val tabIcon get() = Icon.Phone
+    override val tabName get() = R.string.tab_call
     override val priority = 96
     override fun card() = item()?.quiet != true
     override fun wing() = textWing(item()?.title.orEmpty())
@@ -323,6 +326,8 @@ class IncomingScene(host: Host, live: Live) : LiveScene(host, live, LiveKind.Inc
 
 class CallScene(host: Host, live: Live) : LiveScene(host, live, LiveKind.Call) {
     override val id = "call"
+    override val tabIcon get() = Icon.Phone
+    override val tabName get() = R.string.tab_call
     override val priority = 60
     override fun pace(panel: Boolean) = ticks(item())
     override fun wing() = clockWing()
@@ -352,6 +357,8 @@ class CallScene(host: Host, live: Live) : LiveScene(host, live, LiveKind.Call) {
 
 class ProgressScene(host: Host, live: Live) : LiveScene(host, live, LiveKind.Progress) {
     override val id = "progress"
+    override val tabIcon get() = Icon.Download
+    override val tabName get() = R.string.tab_progress
     override val priority = 30
     private val rows = ArrayList<LiveItem>()
 
@@ -417,6 +424,8 @@ class ProgressScene(host: Host, live: Live) : LiveScene(host, live, LiveKind.Pro
 
 class NavScene(host: Host, live: Live) : LiveScene(host, live, LiveKind.Nav) {
     override val id = "nav"
+    override val tabIcon get() = Icon.Nav
+    override val tabName get() = R.string.act_nav
     override val priority = 55
     override fun wing() = textWing(item()?.title.orEmpty())
 

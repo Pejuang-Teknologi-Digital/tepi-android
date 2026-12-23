@@ -6,7 +6,10 @@ import android.content.Intent
 import android.graphics.Canvas
 import android.graphics.RectF
 import io.github.odlaver.tepi.Beat
+import io.github.odlaver.tepi.Icon
 import io.github.odlaver.tepi.Pace
+import io.github.odlaver.tepi.R
+import io.github.odlaver.tepi.Tab
 import io.github.odlaver.tepi.Ui
 import kotlin.math.min
 
@@ -48,8 +51,9 @@ abstract class Scene(protected val host: Host) {
     // User-set: rings through fullscreen apps
     open val loud get() = false
 
-    // Position among swipe tabs, low first
-    open val order = 50
+    // On the tab bar
+    open val tabIcon: Icon get() = Tab.of(id)?.icon ?: Icon.Bell
+    open val tabName: Int get() = Tab.of(id)?.short ?: R.string.tab_now
 
     // Shown without being opened
     abstract fun live(): Boolean
@@ -60,7 +64,7 @@ abstract class Scene(protected val host: Host) {
     // Panel stays open while not live
     open fun keepOpen() = false
 
-    // Shown as a swipe page when the island is open
+    // A swipe page while open
     open fun tab() = live() && !card()
 
     // Only a pill or dot, no panel

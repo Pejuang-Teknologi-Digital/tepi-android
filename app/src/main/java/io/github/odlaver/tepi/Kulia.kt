@@ -33,7 +33,7 @@ class Task(
     val readOnly: Boolean = false,
 )
 
-// Browser login via kulia.live, then PostgREST under RLS; port of src/Kulia.cs
+// Browser login, then PostgREST under RLS
 class Kulia(private val vault: Vault) {
     private var access: String? = null
     private var accessUntil = 0L
@@ -133,7 +133,7 @@ class Kulia(private val vault: Vault) {
         classKnown = true
     }
 
-    // Next 7 days, the same rows kulia.live/jadwal shows
+    // Next 7 days, as on kulia.live/jadwal
     @Synchronized
     fun schedule(): Pair<List<ClassSlot>?, Int?> {
         ensureAccess()?.let { return null to it }

@@ -17,7 +17,6 @@ import kotlin.math.min
 class TimerScene(host: Host, private val timers: Timers) : Scene(host) {
     override val id = "timer"
     override val priority = 50
-    override val order = 2
     private val taps = Taps()
 
     private val picks by lazy {
@@ -161,13 +160,23 @@ class TimerScene(host: Host, private val timers: Timers) : Scene(host) {
 // A card that waits for its turn
 open class Card {
     val since = SystemClock.elapsedRealtime()
-    var seen = false
+    private var seen = false
+    private var gone = 0L
 
-    // Nobody saw it while it was news
-    fun stale() = !seen && SystemClock.elapsedRealtime() - since > LATE_MS
+    fun look(on: Boolean) {
+        if (on) seen = true
+        gone = if (on || !seen) 0L else SystemClock.elapsedRealtime()
+    }
+
+    // Unseen news, or seen a while ago
+    fun stale(): Boolean {
+        val now = SystemClock.elapsedRealtime()
+        return if (seen) gone > 0 && now - gone > SEEN_MS else now - since > LATE_MS
+    }
 
     private companion object {
         const val LATE_MS = 15 * 60_000L
+        const val SEEN_MS = 60_000L
     }
 }
 
@@ -224,7 +233,7 @@ class AlertScene(host: Host) : Scene(host) {
         val al = queue.firstOrNull()
         if (al !== active) {
             active = al
-            if (al == null) stay.clear() else { if (shown) al.seen = true; stay.set(al.ms) }
+            if (al == null) stay.clear() else { if (shown) al.look(true); stay.set(al.ms) }
         }
         return al
     }
@@ -236,13 +245,16 @@ class AlertScene(host: Host) : Scene(host) {
 
     override fun seen(on: Boolean) {
         shown = on
-        if (on) active?.seen = true
+        active?.look(on)
         stay.seen(on)
         // A ringing card behind may still pass
         if (!on && !loud && queue.any { rings(it) }) host.refresh()
     }
 
     override fun drawCompact(c: Canvas, left: RectF, right: RectF, a: Float) {}
+
+    // On screen now, with its full text
+    fun up(al: Alert) = shown && active === al && brief(al) == null
 
     // What the lock screen may read
     private fun brief(al: Alert) = if (host.locked) al.short else null
