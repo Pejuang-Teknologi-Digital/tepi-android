@@ -6,7 +6,7 @@ import io.github.odlaver.tepi.Beat
 import io.github.odlaver.tepi.Icon
 import io.github.odlaver.tepi.Pace
 import io.github.odlaver.tepi.R
-import java.text.DateFormat
+import io.github.odlaver.tepi.Words
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -53,7 +53,6 @@ class HomeScene(host: Host, private val actions: () -> List<Action>) : Scene(hos
     private var planned = 0f
 
     private val tmp = RectF()
-    private val time = DateFormat.getTimeInstance(DateFormat.SHORT)
     private val date = SimpleDateFormat("EEEE, d MMMM", Locale.getDefault())
     private var minute = -1L
     private var timeText = ""
@@ -135,7 +134,7 @@ class HomeScene(host: Host, private val actions: () -> List<Action>) : Scene(hos
         if (m != minute) {
             minute = m
             val now = Date()
-            timeText = time.format(now); dateText = date.format(now); greetText = greeting()
+            timeText = Words.time(now.time, host.ctx); dateText = date.format(now); greetText = greeting()
         }
         val cw = column(r.width())
         ui.text(c, greetText, ui.body, r.left, r.top + ui.dp(12f), cw, a)
@@ -164,19 +163,22 @@ class HomeScene(host: Host, private val actions: () -> List<Action>) : Scene(hos
         return y
     }
 
-    // Stacked: first action fills the line
+    // First action leads: own line, or longest
     private fun buttons(c: Canvas, x: Float, top: Float, w: Float, a: Float) {
         val gap = ui.s8
+        val n = if (stacked) acts.size - 1 else acts.size
+        val even = (w - gap * (n - 1)) / n
+        // Labels too long: the rest are icons
+        val tight = !stacked && acts.any { ui.buttonWidth(it.label) > even } && acts.all { it.icon != null }
+        val step = if (tight) ui.dp(48f) + gap else even + gap
+        val lead = w - step * (n - 1)
         for (i in acts.indices) {
             val solo = stacked && i == 0
-            val n = if (stacked) acts.size - 1 else acts.size
-            val at = if (stacked) i - 1 else i
-            val bw = if (solo) w else (w - gap * (n - 1)) / n
             val y = if (stacked && !solo) top + ui.btnH + gap else top
-            val left = if (solo) x else x + at * (bw + gap)
+            val left = when { i == 0 -> x; stacked -> x + (i - 1) * step; else -> x + lead + gap + (i - 1) * step }
             val b = box(hits, i)
-            b.set(left, y, left + bw, y + ui.btnH)
-            ui.button(c, b, acts[i].label, a, acts[i].primary, acts[i].icon)
+            b.set(left, y, left + if (solo) w else if (i == 0) lead else step - gap, y + ui.btnH)
+            ui.button(c, b, if (tight && i > 0) "" else acts[i].label, a, acts[i].primary, acts[i].icon)
         }
     }
 

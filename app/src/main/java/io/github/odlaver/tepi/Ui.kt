@@ -7,7 +7,6 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Matrix
 import android.graphics.Paint
-import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
@@ -15,7 +14,6 @@ import android.text.TextPaint
 import android.text.TextUtils
 import android.util.TypedValue
 import kotlin.math.max
-import kotlin.math.min
 
 // Design tokens and island drawing kit
 class Ui(context: Context) {
@@ -92,7 +90,6 @@ class Ui(context: Context) {
     private val shaders = object : LinkedHashMap<Bitmap, BitmapShader>(8, 0.75f, true) {
         override fun removeEldestEntry(e: MutableMap.MutableEntry<Bitmap, BitmapShader>) = size > 8
     }
-    private val glyph = Path()
     private val tmp = RectF()
 
     // Recolour for theme and accent
@@ -203,8 +200,7 @@ class Ui(context: Context) {
         val radius = at.width() * k
         if (art == null) {
             fill(c, at, radius, fill, a)
-            solid.color = alpha(sub, a)
-            play(c, at.centerX(), at.centerY(), at.width() * 0.36f)
+            icon(c, Icon.Play, at.centerX(), at.centerY(), at.width() * 0.5f, sub, a)
             return
         }
         val shader = shaders.getOrPut(art) { BitmapShader(art, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP) }
@@ -219,6 +215,8 @@ class Ui(context: Context) {
     }
 
     fun icon(c: Canvas, i: Icon, cx: Float, cy: Float, size: Float, color: Int, a: Float) = Icons.draw(c, i, cx, cy, size, alpha(color, a))
+
+    fun buttonWidth(text: String) = iconS + dp(6f) + wide(text, label) + s16
 
     // Optional icon, label; primary is filled
     fun button(c: Canvas, r: RectF, text: String, a: Float, primary: Boolean = false, icon: Icon? = null) {
@@ -249,61 +247,6 @@ class Ui(context: Context) {
         stroke.color = alpha(accent, a)
         tmp.set(cx - radius, cy - radius, cx + radius, cy + radius)
         c.drawArc(tmp, -90f, 360f * frac.coerceIn(0f, 1f), false, stroke)
-    }
-
-    // Glyphs use solid's current colour
-    fun play(c: Canvas, cx: Float, cy: Float, size: Float) {
-        glyph.reset()
-        val h = size * 0.5f
-        glyph.moveTo(cx - h * 0.7f, cy - h)
-        glyph.lineTo(cx + h, cy)
-        glyph.lineTo(cx - h * 0.7f, cy + h)
-        glyph.close()
-        c.drawPath(glyph, solid)
-    }
-
-    fun pause(c: Canvas, cx: Float, cy: Float, size: Float) {
-        val w = size * 0.26f
-        val h = size * 0.5f
-        val g = size * 0.14f
-        tmp.set(cx - g - w, cy - h, cx - g, cy + h)
-        c.drawRoundRect(tmp, w * 0.3f, w * 0.3f, solid)
-        tmp.set(cx + g, cy - h, cx + g + w, cy + h)
-        c.drawRoundRect(tmp, w * 0.3f, w * 0.3f, solid)
-    }
-
-    fun skip(c: Canvas, cx: Float, cy: Float, size: Float, back: Boolean) {
-        val h = size * 0.42f
-        val dir = if (back) -1f else 1f
-        glyph.reset()
-        glyph.moveTo(cx - dir * h, cy - h)
-        glyph.lineTo(cx + dir * h * 0.6f, cy)
-        glyph.lineTo(cx - dir * h, cy + h)
-        glyph.close()
-        c.drawPath(glyph, solid)
-        val bx = cx + dir * h * 0.7f
-        val bw = size * 0.11f
-        tmp.set(min(bx, bx + dir * bw), cy - h, max(bx, bx + dir * bw), cy + h)
-        c.drawRoundRect(tmp, bw / 2, bw / 2, solid)
-    }
-
-    fun stop(c: Canvas, cx: Float, cy: Float, size: Float) {
-        val h = size * 0.36f
-        tmp.set(cx - h, cy - h, cx + h, cy + h)
-        c.drawRoundRect(tmp, h * 0.3f, h * 0.3f, solid)
-    }
-
-    fun bolt(c: Canvas, cx: Float, cy: Float, size: Float) {
-        val h = size / 2
-        glyph.reset()
-        glyph.moveTo(cx + h * 0.15f, cy - h)
-        glyph.lineTo(cx - h * 0.55f, cy + h * 0.12f)
-        glyph.lineTo(cx - h * 0.02f, cy + h * 0.12f)
-        glyph.lineTo(cx - h * 0.15f, cy + h)
-        glyph.lineTo(cx + h * 0.55f, cy - h * 0.12f)
-        glyph.lineTo(cx + h * 0.02f, cy - h * 0.12f)
-        glyph.close()
-        c.drawPath(glyph, solid)
     }
 
     fun dot(c: Canvas, cx: Float, cy: Float, r: Float, color: Int, a: Float) {

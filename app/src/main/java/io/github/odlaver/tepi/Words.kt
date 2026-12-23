@@ -7,10 +7,14 @@ import java.util.Date
 
 // Same texts for cards and notifications
 object Words {
-    fun timer(c: Context, k: Timers.Kind): Pair<String, String> = when (k) {
+    fun timer(c: Context, k: Timers.Kind, total: Long = 0L): Pair<String, String> = when (k) {
         Timers.Kind.Focus -> c.getString(R.string.t_focus_done) to c.getString(R.string.t_break_now, Timers.rest(Prefs(c)))
         Timers.Kind.Break -> c.getString(R.string.t_break_done) to c.getString(R.string.t_again)
-        else -> c.getString(R.string.t_done) to ""
+        else -> c.getString(R.string.t_done) to when {
+            total <= 0L -> ""
+            total % 60_000L == 0L -> c.getString(R.string.t_min_n, total / 60_000L)
+            else -> "%d:%02d".format(total / 60_000L, total / 1000L % 60L)
+        }
     }
 
     // Minutes really left; alarms may run late

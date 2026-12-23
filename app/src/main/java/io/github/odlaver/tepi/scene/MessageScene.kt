@@ -13,8 +13,7 @@ import io.github.odlaver.tepi.Icon
 import io.github.odlaver.tepi.Pace
 import io.github.odlaver.tepi.R
 import io.github.odlaver.tepi.Stay
-import java.text.DateFormat
-import java.util.Date
+import io.github.odlaver.tepi.Words
 import kotlin.math.max
 import kotlin.math.min
 
@@ -159,7 +158,7 @@ class MessageScene(host: Host) : Scene(host) {
         val ago = when {
             age < 1 -> host.ctx.getString(R.string.just_now)
             age < 60 -> host.ctx.getString(R.string.mins_ago, age)
-            else -> DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(m.at))
+            else -> Words.time(m.at, host.ctx)
         }
         metaText = if (m.app.isEmpty()) ago else "${m.app} · $ago"
         return metaText

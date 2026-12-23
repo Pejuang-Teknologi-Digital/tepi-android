@@ -3,7 +3,6 @@ package io.github.odlaver.tepi.scene
 import android.app.Notification
 import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.Path
 import android.graphics.RectF
 import android.os.Build
 import android.os.Handler
@@ -24,8 +23,6 @@ import kotlin.math.max
 import kotlin.math.min
 
 private val GREEN = Color.rgb(52, 199, 89)
-private val glyphPath = Path()
-private val glyphBox = RectF()
 
 // Camera gap plus the rounded end
 private const val SIDE_DP = 26f
@@ -33,58 +30,6 @@ private const val SIDE_DP = 26f
 // Right-aligned, cut only when too long
 private fun tail(ui: Ui, c: Canvas, s: String, r: RectF, a: Float) =
     ui.text(c, s, ui.compact, r.right - min(ui.wide(s, ui.compact), r.width()), ui.baseline(ui.compact, r.centerY()), r.width(), a)
-
-// Small line glyphs shared by system scenes
-private fun drawPhone(c: Canvas, ui: Ui, cx: Float, cy: Float, s: Float) {
-    ui.stroke.strokeWidth = s * 0.16f
-    ui.stroke.color = ui.solid.color
-    glyphBox.set(cx - s * 0.5f, cy - s * 0.5f, cx + s * 0.5f, cy + s * 0.5f)
-    c.drawArc(glyphBox, 100f, 160f, false, ui.stroke)
-    c.drawCircle(cx - s * 0.12f, cy - s * 0.48f, s * 0.11f, ui.solid)
-    c.drawCircle(cx - s * 0.12f, cy + s * 0.48f, s * 0.11f, ui.solid)
-}
-
-private fun drawPhones(c: Canvas, ui: Ui, cx: Float, cy: Float, s: Float) {
-    ui.stroke.strokeWidth = s * 0.14f
-    ui.stroke.color = ui.solid.color
-    glyphBox.set(cx - s * 0.45f, cy - s * 0.5f, cx + s * 0.45f, cy + s * 0.4f)
-    c.drawArc(glyphBox, 180f, 180f, false, ui.stroke)
-    glyphBox.set(cx - s * 0.5f, cy, cx - s * 0.25f, cy + s * 0.5f)
-    c.drawRoundRect(glyphBox, s * 0.08f, s * 0.08f, ui.solid)
-    glyphBox.set(cx + s * 0.25f, cy, cx + s * 0.5f, cy + s * 0.5f)
-    c.drawRoundRect(glyphBox, s * 0.08f, s * 0.08f, ui.solid)
-}
-
-private fun drawBell(c: Canvas, ui: Ui, cx: Float, cy: Float, s: Float, slash: Boolean) {
-    glyphPath.reset()
-    glyphPath.moveTo(cx - s * 0.38f, cy + s * 0.25f)
-    glyphPath.lineTo(cx - s * 0.32f, cy - s * 0.1f)
-    glyphPath.quadTo(cx - s * 0.3f, cy - s * 0.45f, cx, cy - s * 0.45f)
-    glyphPath.quadTo(cx + s * 0.3f, cy - s * 0.45f, cx + s * 0.32f, cy - s * 0.1f)
-    glyphPath.lineTo(cx + s * 0.38f, cy + s * 0.25f)
-    glyphPath.close()
-    c.drawPath(glyphPath, ui.solid)
-    c.drawCircle(cx, cy + s * 0.38f, s * 0.1f, ui.solid)
-    if (slash) {
-        ui.stroke.strokeWidth = s * 0.12f
-        ui.stroke.color = ui.surface
-        c.drawLine(cx - s * 0.5f, cy - s * 0.5f, cx + s * 0.5f, cy + s * 0.5f, ui.stroke)
-        ui.stroke.strokeWidth = s * 0.07f
-        ui.stroke.color = ui.solid.color
-        c.drawLine(cx - s * 0.5f, cy - s * 0.5f, cx + s * 0.5f, cy + s * 0.5f, ui.stroke)
-    }
-}
-
-private fun drawVibrate(c: Canvas, ui: Ui, cx: Float, cy: Float, s: Float) {
-    glyphBox.set(cx - s * 0.2f, cy - s * 0.42f, cx + s * 0.2f, cy + s * 0.42f)
-    c.drawRoundRect(glyphBox, s * 0.08f, s * 0.08f, ui.solid)
-    ui.stroke.strokeWidth = s * 0.08f
-    ui.stroke.color = ui.solid.color
-    for (side in -1..1 step 2) {
-        c.drawLine(cx + side * s * 0.33f, cy - s * 0.22f, cx + side * s * 0.33f, cy + s * 0.22f, ui.stroke)
-        c.drawLine(cx + side * s * 0.46f, cy - s * 0.12f, cx + side * s * 0.46f, cy + s * 0.12f, ui.stroke)
-    }
-}
 
 // Short pill: charging, ring mode, audio device
 class BriefScene(host: Host) : Scene(host) {
@@ -133,14 +78,14 @@ class BriefScene(host: Host) : Scene(host) {
     }
 
     private fun glyph(c: Canvas, k: Brief, cx: Float, cy: Float, s: Float, a: Float) {
-        ui.solid.color = ui.alpha(if (k == Brief.Charging) GREEN else ui.ink, a)
-        when (k) {
-            Brief.Charging, Brief.Unplugged -> ui.bolt(c, cx, cy, s)
-            Brief.Silent -> drawBell(c, ui, cx, cy, s, slash = true)
-            Brief.Vibrate -> drawVibrate(c, ui, cx, cy, s)
-            Brief.Ring -> drawBell(c, ui, cx, cy, s, slash = false)
-            Brief.Audio -> drawPhones(c, ui, cx, cy, s)
+        val i = when (k) {
+            Brief.Charging, Brief.Unplugged -> Icon.Bolt
+            Brief.Silent -> Icon.Mute
+            Brief.Vibrate -> Icon.Buzz
+            Brief.Ring -> Icon.Bell
+            Brief.Audio -> Icon.Headphones
         }
+        ui.icon(c, i, cx, cy, s, if (k == Brief.Charging) GREEN else ui.ink, a)
     }
 
     override fun panelHeight(w: Float) = 0f
@@ -219,10 +164,7 @@ abstract class LiveScene(host: Host, protected val live: Live, private val kind:
 
     protected fun icon(c: Canvas, it: LiveItem, r: RectF, a: Float) = ui.art(c, it.icon, r, a, 0.5f)
 
-    protected fun phone(c: Canvas, cx: Float, cy: Float, s: Float, a: Float) {
-        ui.solid.color = ui.alpha(GREEN, a)
-        drawPhone(c, ui, cx, cy, s)
-    }
+    protected fun phone(c: Canvas, cx: Float, cy: Float, s: Float, a: Float) = ui.icon(c, Icon.Phone, cx, cy, s, GREEN, a)
 
     protected fun spin(c: Canvas, cx: Float, cy: Float, r: Float, a: Float) {
         ui.stroke.strokeWidth = ui.dp(3f)

@@ -14,6 +14,7 @@
     <string name="tab_message">Pesan</string>
     <string name="tab_quick_short">Kontrol</string>
     <string name="tab_agents_short">Agen</string>
+    <string name="t_repeat">Ulangi</string>
     <string name="volume">Volume</string>
     <string name="k_torch">Senter</string>
     <string name="k_torch_on">Senter nyala</string>

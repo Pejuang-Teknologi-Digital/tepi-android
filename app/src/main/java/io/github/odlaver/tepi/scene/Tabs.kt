@@ -21,9 +21,7 @@ import io.github.odlaver.tepi.Reminders
 import io.github.odlaver.tepi.Task
 import io.github.odlaver.tepi.Ui
 import io.github.odlaver.tepi.Words
-import java.text.DateFormat
 import java.util.Calendar
-import java.util.Date
 import kotlin.math.max
 import kotlin.math.min
 
@@ -145,7 +143,6 @@ class AgendaTab(host: Host, private val agenda: Agenda, private val connect: () 
     override val personal = true
     override val priority = 30
 
-    private val hm = DateFormat.getTimeInstance(DateFormat.SHORT)
     private var slots: List<ClassSlot> = emptyList()
     private var tasks: List<Task> = emptyList()
     private var minute = -1L
@@ -183,7 +180,7 @@ class AgendaTab(host: Host, private val agenda: Agenda, private val connect: () 
     private fun line(s: ClassSlot): Line {
         val room = if (s.room.isNotEmpty()) s.room else if (s.online) "Online" else ""
         val tag = if (s.cancelled) host.ctx.getString(R.string.cancelled) else if (s.exam) host.ctx.getString(R.string.exam) else ""
-        val detail = listOf(hm.format(Date(s.start)) + "–" + hm.format(Date(s.end)), room, tag).filter { it.isNotEmpty() }.joinToString(" · ")
+        val detail = listOf(Words.time(s.start, host.ctx) + "–" + Words.time(s.end, host.ctx), room, tag).filter { it.isNotEmpty() }.joinToString(" · ")
         return Line(s.title, detail, whenText(host, s.start))
     }
 
@@ -225,7 +222,6 @@ class PrayerTab(host: Host, private val rem: Reminders, private val setup: () ->
     override val id = "prayer"
     override val priority = 25
 
-    private val hm = DateFormat.getTimeInstance(DateFormat.SHORT)
     private var city: City? = null
     private var times: LongArray? = null
     private val clocks = Array(6) { "" }
@@ -244,7 +240,7 @@ class PrayerTab(host: Host, private val rem: Reminders, private val setup: () ->
         val t = city?.let { Prayer.today(it) }
         if (t !== times) {
             times = t
-            if (t != null) for (i in t.indices) clocks[i] = hm.format(Date(t[i]))
+            if (t != null) for (i in t.indices) clocks[i] = Words.time(t[i], host.ctx)
         }
         val m = System.currentTimeMillis() / 60_000L
         if (m == minute) return

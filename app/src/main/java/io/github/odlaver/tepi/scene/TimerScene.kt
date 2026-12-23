@@ -90,7 +90,7 @@ class TimerScene(host: Host, private val timers: Timers) : Scene(host) {
     override fun drawPanel(c: Canvas, r: RectF, a: Float) {
         taps.clear()
         if (!timers.active) { picker(c, r, a); return }
-        ui.text(c, heading(), ui.label, r.left, ui.baseline(ui.label, r.top + ui.dp(9f)), r.width(), a)
+        head(c, r, heading(), a)
         val cy = r.top + ui.dp(18f) + ui.s8 + ui.dp(50f)
         ui.ring(c, r.centerX(), cy, ui.dp(46f), ui.dp(5f), timers.fraction(), a)
         ui.centered(c, ui.clock(timers.shownMs()), ui.big, r.centerX(), cy, ui.dp(86f), a)
@@ -118,10 +118,14 @@ class TimerScene(host: Host, private val timers: Timers) : Scene(host) {
     private fun chip(c: Canvas, r: RectF, y: Float, i: Int, text: Int, icon: Icon, a: Float) =
         ui.button(c, taps.slot(ui, PAUSE + i, r, y, i, 3), host.ctx.getString(text), a, i == 0, icon)
 
-    private fun picker(c: Canvas, r: RectF, a: Float) {
-        // Same header as the other tabs
+    // Same header as the other tabs
+    private fun head(c: Canvas, r: RectF, s: String, a: Float) {
         ui.icon(c, Icon.Timer, r.left + ui.dp(9f), r.top + ui.dp(9f), ui.dp(16f), ui.sub, a)
-        ui.text(c, host.ctx.getString(R.string.t_timer), ui.label, r.left + ui.dp(26f), ui.baseline(ui.label, r.top + ui.dp(9f)), r.width() - ui.dp(26f), a)
+        ui.text(c, s, ui.label, r.left + ui.dp(26f), ui.baseline(ui.label, r.top + ui.dp(9f)), r.width() - ui.dp(26f), a)
+    }
+
+    private fun picker(c: Canvas, r: RectF, a: Float) {
+        head(c, r, host.ctx.getString(R.string.t_timer), a)
         val y = r.top + ui.dp(18f) + ui.s8
         for (i in picks.indices) {
             val b = taps.slot(ui, i, r, y + i / 3 * (ui.btnH + ui.s8), i % 3, 3)

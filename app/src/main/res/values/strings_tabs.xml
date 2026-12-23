@@ -14,6 +14,7 @@
     <string name="tab_message">Message</string>
     <string name="tab_quick_short">Controls</string>
     <string name="tab_agents_short">Agents</string>
+    <string name="t_repeat">Repeat</string>
     <string name="volume">Volume</string>
     <string name="k_torch">Flashlight</string>
     <string name="k_torch_on">Light on</string>

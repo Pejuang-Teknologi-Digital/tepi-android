@@ -414,7 +414,7 @@ class Listener : NotificationListenerService() {
             Knob({ when (quick.ringer) { AudioManager.RINGER_MODE_SILENT -> Icon.Mute; AudioManager.RINGER_MODE_VIBRATE -> Icon.Buzz; else -> Icon.Bell } },
                 { when (quick.ringer) { AudioManager.RINGER_MODE_SILENT -> R.string.b_silent; AudioManager.RINGER_MODE_VIBRATE -> R.string.b_vibrate; else -> R.string.b_ring } },
                 { quick.ringer != AudioManager.RINGER_MODE_NORMAL }) { if (!quick.ring()) out(android.content.Intent(Settings.ACTION_SOUND_SETTINGS)) },
-            Knob({ if (isl.awake) Icon.Eye else Icon.Hide }, { if (isl.awake) R.string.k_awake_on else R.string.k_awake }, { isl.awake }) { isl.awake = !isl.awake },
+            Knob({ Icon.Eye }, { if (isl.awake) R.string.k_awake_on else R.string.k_awake }, { isl.awake }) { isl.awake = !isl.awake },
             Knob({ Icon.Shot }, { R.string.k_shot }, shows = { quick.acts }) { isl.collapse(); main.postDelayed({ quick.shoot() }, SHOT_MS) },
             Knob({ Icon.Scan }, { R.string.scan_qr }) { out(android.content.Intent(this, ScanActivity::class.java)) },
             Knob({ Icon.Camera }, { R.string.k_camera }) { out(android.content.Intent(android.provider.MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)) },
@@ -651,8 +651,13 @@ class Listener : NotificationListenerService() {
     }
 
     private fun timerEnded(k: Timers.Kind) {
-        val (title, body) = Words.timer(this, k)
-        val acts = if (k == Timers.Kind.Break) listOf(Action(getString(R.string.t_focus_n, 25), primary = true, icon = Icon.Timer) { timers.focus(25) }) else emptyList()
+        val total = if (k == Timers.Kind.Countdown) timers.totalMs else 0L
+        val (title, body) = Words.timer(this, k, total)
+        val acts = when {
+            k == Timers.Kind.Break -> listOf(Action(getString(R.string.t_focus_n, 25), primary = true, icon = Icon.Timer) { timers.focus(25) })
+            total > 0L -> listOf(Action(getString(R.string.t_repeat), primary = true, icon = Icon.Retry) { timers.countdownMs(total) })
+            else -> emptyList()
+        }
         ring(Alert("timer", title, body, Icon.Timer, acts, 8000))
     }
 

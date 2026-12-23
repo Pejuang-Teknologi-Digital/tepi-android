@@ -12,8 +12,7 @@ import io.github.odlaver.tepi.Shelf
 import io.github.odlaver.tepi.ShelfItem
 import io.github.odlaver.tepi.Timers
 import io.github.odlaver.tepi.Ui
-import java.text.DateFormat
-import java.util.Date
+import io.github.odlaver.tepi.Words
 
 // Even space above and below
 internal const val PAIR = 34f
@@ -27,7 +26,6 @@ private fun pair(ui: Ui, c: Canvas, r: RectF, label: String, value: String, a: F
 }
 
 class PrayerRow(private val host: Host, private val rem: Reminders) : HomeRow {
-    private val fmt = DateFormat.getTimeInstance(DateFormat.SHORT)
     private var minute = -1L
     private var city = ""
     private var label = ""
@@ -46,7 +44,7 @@ class PrayerRow(private val host: Host, private val rem: Reminders) : HomeRow {
             val (i, t) = Prayer.next(at)
             val mins = ((t - System.currentTimeMillis() + 59_999L) / 60_000L).coerceAtLeast(1)
             label = host.ctx.getString(R.string.next_prayer, city)
-            value = "${Prayer.names[i]} ${fmt.format(Date(t))}"
+            value = "${Prayer.names[i]} ${Words.time(t, host.ctx)}"
             left = if (mins >= 60) host.ctx.getString(R.string.in_hm, mins / 60, mins % 60) else host.ctx.getString(R.string.in_m, mins)
         }
         pair(host.ui, c, r, label, value, a, left)
