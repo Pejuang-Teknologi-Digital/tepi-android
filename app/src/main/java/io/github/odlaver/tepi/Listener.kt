@@ -192,7 +192,9 @@ class Listener : NotificationListenerService() {
             reread()
             ensureIsland()
             verse?.sync()
+            Wake.guard(this)
         } else {
+            Wake.set(this, Wake.GUARD, 0)
             quit()
             verse?.stop()
         }
