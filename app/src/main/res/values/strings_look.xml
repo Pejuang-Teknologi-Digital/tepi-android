@@ -1,17 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="section_general">General</string>
-    <string name="sec_general_sub">Language, backup, tour</string>
     <string name="section_look">Appearance</string>
-    <string name="sec_look_sub">Idle shape, glass, colour, panel</string>
-    <string name="section_a11y">Accessibility</string>
-    <string name="sec_a11y_sub">Motion style</string>
-    <string name="sec_island_sub2">Position, camera alignment, gestures</string>
-    <string name="sec_about_sub2">What\'s new, feedback, maker</string>
 
-    <string name="idle_shape">When idle</string>
-    <string name="idle_pill">Pill around the camera</string>
-    <string name="idle_ring">Battery ring around the camera</string>
+    <string name="idle_shape">Idle shape</string>
+    <string name="idle_pill">Pill</string>
+    <string name="idle_ring">Battery ring</string>
     <string name="idle_hide">Hidden</string>
     <string name="idle_eyes">Tepi\'s eyes</string>
     <string name="idle_eyes_sub">Two eyes beside the camera that blink now and then</string>
@@ -19,11 +12,11 @@
     <string name="theme">Theme</string>
     <string name="theme_dark">Dark</string>
     <string name="theme_light">Light</string>
-    <string name="theme_auto">Follow the system</string>
+    <string name="theme_auto">System</string>
     <string name="material">Material</string>
     <string name="material_solid">Solid</string>
     <string name="material_liquid">Liquid glass</string>
-    <string name="material_frost">Frost</string>
+    <string name="material_frost">Frosted glass</string>
     <string name="opacity">Opacity</string>
     <string name="island_color">Island colour</string>
     <string name="island_color_auto">Follow theme</string>
@@ -32,8 +25,8 @@
     <string name="pick_sat">Saturation</string>
     <string name="pick_light">Brightness</string>
     <string name="pick_done">Use</string>
-    <string name="opacity_note">Liquid glass looks best at 70 to 85% opacity. Below full opacity the status bar shows through the island. The island opens briefly whenever you change the look, so you see the result straight away.</string>
-    <string name="accent">Accent</string>
+    <string name="opacity_note">Changes the pill and the lyric line. The open panel stays solid enough to read</string>
+    <string name="accent">Accent colour</string>
     <string name="accent_mono">Monochrome</string>
     <string name="accent_cover">From the song cover</string>
     <string name="accent_green">Green</string>
@@ -42,14 +35,14 @@
     <string name="accent_pink">Pink</string>
     <string name="outline">Hairline edge</string>
     <string name="outline_sub">Keeps a dark island visible on dark screens</string>
-    <string name="look_panel">Panel</string>
+    <string name="look_panel">Open panel</string>
     <string name="panel_style">Panel shape</string>
-    <string name="panel_attached">Grows from the camera</string>
-    <string name="panel_floating">Floating card</string>
+    <string name="panel_attached">Attached</string>
+    <string name="panel_floating">Floating</string>
     <string name="panel_width">Panel width</string>
-    <string name="panel_radius">Corner radius</string>
+    <string name="panel_radius">Corner rounding</string>
     <string name="close_after">Closes by itself after</string>
-    <string name="t_sec_n">%1$d s</string>
+    <string name="t_sec_n">%1$d seconds</string>
     <string name="look_reset">Restore defaults</string>
     <string name="look_reset_done">Appearance restored</string>
 
@@ -58,29 +51,29 @@
     <string name="anchor_center">Screen centre</string>
     <string name="calibrate">Camera alignment</string>
     <string name="calibrate_sub">Line the island up with your camera</string>
-    <string name="calibrate_note">Move the sliders until the circle sits exactly around the camera. The red box is where Android says the camera is.</string>
-    <string name="calibrate_none">This screen has no camera on its top edge, so the island sits at the top centre. You can move it up or down.</string>
+    <string name="calibrate_note">Move the sliders until the circle sits exactly around the camera. The red box is where Android says the camera is</string>
+    <string name="calibrate_none">This screen has no camera on its top edge, so the island sits at the top centre and only moves up or down</string>
     <string name="cal_x">Left and right</string>
     <string name="cal_y">Up and down</string>
     <string name="cal_size">Lens size</string>
     <string name="cal_reset">Reset alignment</string>
     <string name="hide_landscape">Hide in landscape</string>
-    <string name="hide_landscape_sub">Applies to phones and tablets. Incoming calls and agent approvals still show</string>
+    <string name="hide_landscape_sub">Applies to phones and tablets. Incoming calls and agent requests still show</string>
     <string name="hide_fullscreen">Hide in fullscreen apps</string>
     <string name="hide_fullscreen_sub">The island disappears completely during videos and games. Incoming calls and agent requests still show</string>
     <string name="hide_fullscreen_locked">Needs Display over other apps to recognise fullscreen</string>
 
     <string name="motion">Motion</string>
     <string name="motion_spring">Springy</string>
-    <string name="motion_smooth">Smooth, no bounce</string>
+    <string name="motion_smooth">Smooth</string>
     <string name="motion_min">Minimal</string>
-    <string name="motion_note">If animations are off in Android\'s developer or accessibility settings, the island moves instantly.</string>
+    <string name="motion_note">If animations are off in Android\'s developer or accessibility settings, the island moves instantly</string>
 
     <string name="language">Language</string>
-    <string name="language_sub">English or Indonesian, set per app in Android</string>
+    <string name="language_sub">English or Indonesian, for Tepi only</string>
     <string name="backup">Settings backup</string>
     <string name="export_prefs">Export settings</string>
-    <string name="export_prefs_sub">A JSON file. Tokens, sessions, and the laptop pairing are never included.</string>
+    <string name="export_prefs_sub">Saved as a file. Accounts, tokens, and the laptop link are not included</string>
     <string name="import_prefs">Import settings</string>
     <string name="import_prefs_sub">Only Tepi settings are read from the file</string>
     <string name="export_done">Settings exported</string>
@@ -91,20 +84,18 @@
     <string name="whats_new_sub">Summary of Tepi %1$s</string>
     <string name="feedback">Send feedback</string>
     <string name="feedback_sub">A feature idea or a problem, straight to Tepi\'s maker</string>
-    <string name="fb_idea">Feature idea</string>
-    <string name="fb_problem">Something\'s wrong</string>
+    <string name="fb_idea">Idea</string>
+    <string name="fb_problem">Problem</string>
     <string name="fb_other">Other</string>
-    <string name="fb_text_hint">What would you like to tell us?</string>
-    <string name="fb_contact_hint">Email or Instagram, if you want a reply</string>
+    <string name="fb_text_hint">The idea, or what went wrong and when</string>
+    <string name="fb_contact_hint">Email or Instagram</string>
     <string name="fb_system">Include Tepi version and phone model</string>
     <string name="fb_send">Send</string>
     <string name="fb_sent">Sent. Thank you</string>
-    <string name="fb_failed">Not sent. Check your internet</string>
-    <string name="fb_rejected">The form refused it (%1$d)</string>
+    <string name="fb_failed">Not sent. Check the connection, then try again</string>
+    <string name="fb_rejected">Not sent. The form answered with error %1$d</string>
     <string name="maker">Maker</string>
     <string name="maker_role">Makes and maintains Tepi</string>
-    <string name="open_profile">Open profile</string>
-    <string name="github_sub">Tepi\'s code and other projects</string>
 
     <string name="update_channel">Tepi updates</string>
     <string name="otp_code">Code %1$s</string>
@@ -116,8 +107,9 @@
     <string name="update_notify_sub">Checks GitHub once a day, shows it in the island and the notification shade</string>
     <string name="update_check">Check for updates</string>
     <string-array name="whats_new">
+        <item>Settings are grouped by subject. Each row says what it is set to, and every setting can be searched</item>
         <item>The island shows on phones, tablets, and foldables, in portrait and landscape. It hides only while a hide switch is on</item>
-        <item>Lyrics on the lock screen: the line being sung, in large text. Turn it on under Activities</item>
+        <item>Lyrics on the lock screen: the line being sung, in large text. Turn it on under Music and lyrics</item>
         <item>Check Tepi says why the island shows or hides, and which permission is missing</item>
         <item>The panel follows your finger as you pull, and you can cancel halfway</item>
         <item>Home uses two columns on tablets and in landscape</item>
@@ -128,9 +120,9 @@
         <item>Timers and prayer reminders ring on time even while the phone sleeps</item>
         <item>Verification codes appear in the island with a Copy button</item>
         <item>The island responds to your touch, and tabs slide with your finger</item>
-        <item>Choose your own island and accent colours, Liquid glass gets a light along its edge, and the island opens as a preview while you change the look</item>
+        <item>Choose your own island and accent colours, liquid glass gets a light along its edge, and the island opens as a preview while you change the look</item>
         <item>Choose how Tepi looks when idle: a pill around the camera, a battery ring, or hidden</item>
-        <item>Liquid glass and Frost, opacity, theme, and accent colours, including one from the song cover</item>
+        <item>Liquid and frosted glass, opacity, theme, and accent colours, including one from the song cover</item>
         <item>Camera alignment to line the island up with your camera</item>
         <item>Floating panel, panel width, corner radius, and how long it stays open</item>
         <item>Motion style: springy, smooth, or minimal</item>

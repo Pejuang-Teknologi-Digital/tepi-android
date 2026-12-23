@@ -6,8 +6,12 @@ import android.graphics.Canvas
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.GradientDrawable
 import android.text.Editable
+import android.text.InputType
 import android.text.TextWatcher
 import android.view.View
+import android.view.ViewGroup.LayoutParams.MATCH_PARENT
+import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.view.inputmethod.EditorInfo
 import android.widget.LinearLayout
 import android.widget.TextView
 
@@ -30,15 +34,18 @@ class Apps : Page() {
     override fun build() {
         header(getString(R.string.apps))
         note(getString(R.string.apps_sub))
-        val search = field(getString(R.string.search), value = query)
+        val search = field(getString(R.string.search)).apply {
+            inputType = InputType.TYPE_CLASS_TEXT
+            imeOptions = EditorInfo.IME_ACTION_DONE
+        }
         search.addTextChangedListener(object : TextWatcher {
             override fun afterTextChanged(s: Editable?) { query = s.toString().trim(); sift() }
             override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
             override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
         })
-        col.addView(search, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dpi(12f) })
-        state = text(getString(R.string.apps_loading), 13f, sub).apply {
-            setPadding(dpi(4f), dpi(20f), dpi(4f), 0)
+        col.addView(search, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dpi(16f) })
+        state = small(getString(R.string.apps_loading)).apply {
+            setPadding(dpi(16f), dpi(20f), dpi(16f), 0)
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         }
         col.addView(state)
@@ -78,9 +85,10 @@ class Apps : Page() {
 
     private fun add(g: LinearLayout, a: App) {
         val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        val tile = View(this).apply { background = a.art ?: GradientDrawable().apply { setColor(fill); cornerRadius = dp(8f) } }
-        toggle(box, a.name, null, AppFilter.allowed(prefs, a.pkg), lead = tile) { AppFilter.set(prefs, a.pkg, it); Listener.instance?.recount() }
-        a.line = hair().also { box.addView(it, 0) }
+        val tile = View(this).apply { background = a.art ?: GradientDrawable().apply { setColor(fill); cornerRadius = dp(10f) } }
+        toggle(box, a.name, null, AppFilter.allowed(prefs, a.pkg), lead = tile, key = a.pkg) { AppFilter.set(prefs, a.pkg, it); Listener.instance?.recount() }
+        a.line = View(this).apply { setBackgroundColor(withAlpha(ink, 24)) }
+        box.addView(a.line, 0, LinearLayout.LayoutParams(MATCH_PARENT, maxOf(1, dpi(0.5f))).apply { marginStart = dpi(64f) })
         a.tile = tile
         a.row = box
         g.addView(box)
@@ -88,7 +96,7 @@ class Apps : Page() {
 
     // Small copies; full launcher icons take megabytes
     private fun draw(all: List<App>) {
-        val px = dpi(30f)
+        val px = dpi(34f)
         for (a in all) {
             if (isDestroyed) return
             val art = try {
@@ -126,10 +134,12 @@ class Apps : Page() {
 
 // Blocked set plus apps seen posting notifications
 object AppFilter {
-    fun allowed(p: Prefs, pkg: String) = pkg !in p.sp.getStringSet("apps.blocked", emptySet())!!
+    fun allowed(p: Prefs, pkg: String) = pkg !in blocked(p)
+
+    fun blocked(p: Prefs): Set<String> = p.sp.getStringSet("apps.blocked", emptySet())!!
 
     fun set(p: Prefs, pkg: String, on: Boolean) {
-        val s = HashSet(p.sp.getStringSet("apps.blocked", emptySet())!!)
+        val s = HashSet(blocked(p))
         if (on) s.remove(pkg) else s.add(pkg)
         p.sp.edit().putStringSet("apps.blocked", s).apply()
     }

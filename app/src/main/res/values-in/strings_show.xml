@@ -8,8 +8,8 @@
     <string name="bank_stepped_any_gone">Tepi mematikan aksesibilitas dan island supaya aplikasi bank bisa dibuka. Nyalakan lagi nanti.</string>
     <string name="lockscreen_off">Butuh Aksesibilitas. Tanpa itu Android menaruh island di belakang layar kunci</string>
     <string name="idle_ring_none">Layar ini memakai pil karena kameranya tidak di tepi atas</string>
-    <string name="status_hour">Island disembunyikan 1 jam</string>
-    <string name="status_landscape">Island sembunyi saat layar mendatar</string>
+    <string name="status_hour">Sembunyi, tampil lagi pukul %1$s</string>
+    <string name="status_landscape">Sembunyi selama layar mendatar</string>
     <string name="cal_tall">Berlaku saat layar tegak</string>
     <string name="cal_wide">Berlaku saat layar mendatar</string>
     <string name="cal_turn">Layar sedang terbalik. Putar ke posisi biasa untuk menyetel</string>

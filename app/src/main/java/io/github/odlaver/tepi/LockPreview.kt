@@ -67,7 +67,7 @@ class LockPreview(page: Activity, private val prefs: Prefs, private val art: Bit
     override fun onDraw(c: Canvas) {
         c.scale(width / w, width / w)
         c.drawColor(wall)
-        clock.textSize = max(56f * d, h * 0.085f)
+        clock.textSize = max(56f * d, min(h * 0.085f, w * 0.2f))
         c.drawText(time, w / 2, h * 0.2f, clock)
         sheet.draw(c, block, 1f)
     }

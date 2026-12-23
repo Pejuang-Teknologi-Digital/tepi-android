@@ -2,8 +2,10 @@ package io.github.odlaver.tepi
 
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.ComponentName
 import android.content.Intent
-import android.net.Uri
+import android.media.session.MediaSessionManager
+import android.media.session.PlaybackState
 import android.os.Build
 import android.provider.Settings
 import android.text.format.DateUtils
@@ -34,45 +36,45 @@ class Check : Page() {
         window()
         label(getString(R.string.check_group_device))
         device()
-        addButton(button(getString(R.string.check_copy), icon = Icon.Copy) { copy() })
+        addButton(button(getString(R.string.check_copy), false, Icon.Copy) { copy() }, 24f)
     }
 
     // One fact per row, plus its fix
-    private fun fact(g: LinearLayout, title: Int, value: String, icon: Icon, fix: Int = 0, act: () -> Unit = {}) {
+    private fun fact(g: LinearLayout, title: Int, value: String, fix: Int = 0, first: Boolean = false, act: () -> Unit = {}) {
         told.add("${getString(title)}: ${value.replace('\n', ' ')}")
-        row(g, getString(title), value, if (fix != 0) button(getString(fix), false) { act() } else null, icon)
+        row(g, getString(title), value, if (fix != 0) button(getString(fix), first) { act() } else if (first) lamp(true) else null, key = "$title")
     }
 
     private fun now() {
         val g = group()
         val l = Listener.instance
         val isl = l?.island
+        fun say(value: String, fix: Int = 0, act: () -> Unit = {}) = fact(g, R.string.check_island, value, fix, true, act)
         when {
-            !prefs.enabled -> fact(g, R.string.check_island, getString(R.string.status_off), Icon.Power, R.string.turn_on) {
+            !prefs.enabled -> say(getString(R.string.status_off), R.string.turn_on) {
                 prefs.enabled = true
                 if (l != null) l.applyEnabled() else Listener.revive(this)
                 soon(500)
             }
-            !Listener.hasAccess(this) -> fact(g, R.string.check_island, getString(R.string.check_no_access), Icon.Hide, R.string.grant) { Listener.openSettings(this) }
-            l == null || !Listener.connected -> fact(g, R.string.check_island, getString(R.string.check_cut), Icon.Hide, R.string.check_connect) { Listener.revive(this); soon(1500) }
-            !over() && !a11y() -> fact(g, R.string.check_island, getString(R.string.check_no_window), Icon.Hide, R.string.grant) { overlay() }
-            isl == null -> fact(g, R.string.check_island, getString(R.string.check_refused, Listener.refused ?: "?"), Icon.Hide, R.string.check_retry) { l.rehost(); soon(500) }
-            else -> reason(g, isl)
+            !Listener.hasAccess(this) -> say(getString(R.string.check_no_access), R.string.grant) { grant("listener") }
+            l == null || !Listener.connected -> say(getString(R.string.check_cut), R.string.check_connect) { Listener.revive(this); soon(1500) }
+            !over() && !a11y() -> say(getString(R.string.check_no_window), R.string.grant) { grant("overlay") }
+            isl == null -> say(getString(R.string.check_refused, Listener.refused ?: "?"), R.string.check_retry) { l.rehost(); soon(500) }
+            else -> {
+                val past = if (isl.lastHideAt > 0) "\n" + getString(R.string.check_last, at(isl.lastHideAt), name(isl.lastHide)) else ""
+                when (isl.reason) {
+                    Hide.Hour -> say(getString(R.string.check_hour, ((prefs.hourLeft() + 59_999) / 60_000).toInt()), R.string.unhide) { isl.hideHour(false); soon(500) }
+                    Hide.LockNeedsAccess -> say(getString(R.string.check_hidden, name(isl.reason)), R.string.turn_on) { grant("access") }
+                    Hide.IdleOff -> say(getString(R.string.check_idle) + past, R.string.change) { Spot.Look.open(this, "look.idle") }
+                    Hide.None -> say(getString(R.string.check_shown) + past)
+                    else -> say(getString(R.string.check_hidden, name(isl.reason)), R.string.change) { change(isl.reason) }
+                }
+            }
         }
     }
 
-    private fun reason(g: LinearLayout, isl: Island) {
-        val past = if (isl.lastHideAt > 0) "\n" + getString(R.string.check_last, at(isl.lastHideAt), name(isl.lastHide)) else ""
-        when (isl.reason) {
-            Hide.Hour -> fact(g, R.string.check_island, getString(R.string.check_hour, ((prefs.hourLeft() + 59_999) / 60_000).toInt()), Icon.Hide, R.string.unhide) { isl.hideHour(false); soon(500) }
-            Hide.Landscape, Hide.Fullscreen, Hide.LockOff -> fact(g, R.string.check_island, getString(R.string.check_hidden, name(isl.reason)), Icon.Hide, R.string.change) { section() }
-            Hide.LockNeedsAccess -> fact(g, R.string.check_island, getString(R.string.check_hidden, name(isl.reason)), Icon.Hide, R.string.turn_on) { Access.openSettings(this) }
-            Hide.IdleOff -> fact(g, R.string.check_island, getString(R.string.check_idle) + past, Icon.Hide, R.string.change) {
-                startActivity(Intent(this, Pane::class.java).putExtra(Pane.MODE, Pane.LOOK))
-            }
-            Hide.None -> fact(g, R.string.check_island, getString(R.string.check_shown) + past, Icon.Eye)
-        }
-    }
+    // Straight to the switch that decides
+    private fun change(h: Hide) = Spot.Place.open(this, when (h) { Hide.Landscape -> "hide.landscape"; Hide.Fullscreen -> "hide.fullscreen"; else -> "lockscreen" })
 
     private fun name(h: Hide) = getString(when (h) {
         Hide.Hour -> R.string.check_by_hour
@@ -94,41 +96,41 @@ class Check : Page() {
         val shown = getString(R.string.check_shown)
         val chosen = getString(R.string.check_chosen)
         when (ask(true, false, false)) {
-            Hide.LockNeedsAccess -> fact(g, R.string.check_on_lock, getString(R.string.check_hidden, name(Hide.LockNeedsAccess)), Icon.Shield, R.string.turn_on) { Access.openSettings(this) }
-            Hide.None -> fact(g, R.string.check_on_lock, shown, Icon.Shield)
-            else -> fact(g, R.string.check_on_lock, chosen, Icon.Shield, R.string.change) { section() }
+            Hide.LockNeedsAccess -> fact(g, R.string.check_on_lock, getString(R.string.check_hidden, name(Hide.LockNeedsAccess)), R.string.turn_on) { grant("access") }
+            Hide.None -> fact(g, R.string.check_on_lock, shown)
+            else -> fact(g, R.string.check_on_lock, chosen, R.string.change) { change(Hide.LockOff) }
         }
         val sees = Listener.instance?.island?.seesBars ?: over()
         when {
-            prefs.hideFullscreen && !sees -> fact(g, R.string.check_on_full, getString(R.string.check_blind), Icon.Hide, R.string.grant) { overlay() }
-            ask(false, true, false) == Hide.None -> fact(g, R.string.check_on_full, shown, Icon.Hide)
-            else -> fact(g, R.string.check_on_full, chosen, Icon.Hide, R.string.change) { section() }
+            prefs.hideFullscreen && !sees -> fact(g, R.string.check_on_full, getString(R.string.check_blind), R.string.grant) { grant("overlay") }
+            ask(false, true, false) == Hide.None -> fact(g, R.string.check_on_full, shown)
+            else -> fact(g, R.string.check_on_full, chosen, R.string.change) { change(Hide.Fullscreen) }
         }
-        if (ask(false, false, true) == Hide.None) fact(g, R.string.check_on_wide, shown, Icon.Layers)
-        else fact(g, R.string.check_on_wide, chosen, Icon.Layers, R.string.change) { section() }
+        if (ask(false, false, true) == Hide.None) fact(g, R.string.check_on_wide, shown)
+        else fact(g, R.string.check_on_wide, chosen, R.string.change) { change(Hide.Landscape) }
     }
 
     private fun window() {
         val g = group()
-        if (a11y()) fact(g, R.string.check_window, getString(R.string.check_above), Icon.Layers)
-        else fact(g, R.string.check_window, getString(R.string.check_below), Icon.Layers, R.string.turn_on) { Access.openSettings(this) }
-        if (over()) fact(g, R.string.perm_overlay, getString(R.string.check_yes), Icon.Layers)
-        else fact(g, R.string.perm_overlay, getString(R.string.check_no), Icon.Layers, R.string.grant) { overlay() }
+        if (a11y()) fact(g, R.string.check_window, getString(R.string.check_above))
+        else fact(g, R.string.check_window, getString(R.string.check_below), R.string.turn_on) { grant("access") }
+        if (over()) fact(g, R.string.perm_overlay, getString(R.string.check_yes))
+        else fact(g, R.string.perm_overlay, getString(R.string.check_no), R.string.grant) { grant("overlay") }
         val since = prefs.sp.getLong(Listener.SINCE, 0L)
         val until = prefs.sp.getLong(Listener.UNTIL, 0L)
         when {
-            !Listener.hasAccess(this) -> fact(g, R.string.perm_listener, getString(R.string.check_no), Icon.Bell, R.string.grant) { Listener.openSettings(this) }
-            Listener.connected -> fact(g, R.string.perm_listener, getString(R.string.check_since, at(since)), Icon.Bell)
-            until > 0 -> fact(g, R.string.perm_listener, getString(R.string.check_until, at(until)), Icon.Bell, R.string.check_connect) { Listener.revive(this); soon(1500) }
-            else -> fact(g, R.string.perm_listener, getString(R.string.status_waiting), Icon.Bell, R.string.check_connect) { Listener.revive(this); soon(1500) }
+            !Listener.hasAccess(this) -> fact(g, R.string.perm_listener, getString(R.string.check_no), R.string.grant) { grant("listener") }
+            Listener.connected -> fact(g, R.string.perm_listener, getString(R.string.check_since, at(since)))
+            else -> fact(g, R.string.perm_listener, if (until > 0) getString(R.string.check_until, at(until)) else getString(R.string.status_waiting), R.string.check_connect) { Listener.revive(this); soon(1500) }
         }
-        if (Oem.batteryFree(this)) fact(g, R.string.battery, getString(R.string.check_battery_free), Icon.Battery)
-        else fact(g, R.string.battery, getString(R.string.check_battery_held), Icon.Battery, R.string.change) { Oem.askBattery(this) }
+        if (Oem.batteryFree(this)) fact(g, R.string.battery, getString(R.string.check_battery_free))
+        else fact(g, R.string.battery, getString(R.string.check_battery_held), R.string.change) { grant("battery") }
         if (Oem.hasAutostart) when (Oem.autostart(this)) {
-            true -> fact(g, R.string.autostart, getString(R.string.on), Icon.Power)
-            false -> fact(g, R.string.autostart, getString(R.string.autostart_off, Oem.name), Icon.Power, R.string.open) { Oem.openAutostart(this) }
-            null -> fact(g, R.string.autostart, getString(R.string.autostart_sub, Oem.name), Icon.Power, R.string.open) { Oem.openAutostart(this) }
+            true -> fact(g, R.string.autostart, getString(R.string.on))
+            false -> fact(g, R.string.autostart, getString(R.string.autostart_off, Oem.name), R.string.open) { grant("autostart") }
+            null -> fact(g, R.string.autostart, getString(R.string.autostart_sub, Oem.name), R.string.open) { grant("autostart") }
         }
+        restricted(g, Grants.all(this))
     }
 
     private fun device() {
@@ -138,35 +140,43 @@ class Check : Page() {
         @Suppress("DEPRECATION")
         val turn = windowManager.defaultDisplay.run { getRealMetrics(m); rotation * 90 }
         fact(g, R.string.check_screen, getString(R.string.check_screen_value, m.widthPixels, m.heightPixels, resources.configuration.smallestScreenWidthDp, turn,
-            getString(if (s?.lens ?: hasCutout()) R.string.check_lens else R.string.check_no_lens)), Icon.Camera)
+            getString(if (s?.lens ?: hasCutout()) R.string.check_lens else R.string.check_no_lens)))
         val read = prefs.sp.getLong(Listener.OTP_READ, 0L)
         val masked = prefs.sp.getLong(Listener.OTP_MASKED, 0L)
         fact(g, R.string.check_otp, when {
             masked > read -> getString(R.string.check_otp_masked)
             read > 0 -> getString(R.string.check_otp_read, at(read))
             else -> getString(R.string.check_otp_none)
-        }, Icon.Shield)
+        })
         val v = Listener.instance?.verse
-        fact(g, R.string.lyrics, getString(when {
-            !prefs.lyrics || !prefs.music -> R.string.off
-            Power.low(prefs) -> R.string.lock_low
-            v?.playing != true -> R.string.check_silent
-            v.song == null -> R.string.check_searching
-            v.song?.failed == true -> R.string.check_offline
-            v.synced -> R.string.check_synced
-            v.song?.kind == LyricKind.Plain -> R.string.check_plain
-            v.song?.kind == LyricKind.Instrumental -> R.string.check_instrumental
-            else -> R.string.check_none
-        }), Icon.Lyrics)
+        val song = v?.song
+        when {
+            !prefs.lyrics || !prefs.music -> fact(g, R.string.lyrics, getString(R.string.off), R.string.change) { Spot.Songs.open(this, if (prefs.music) "lyrics" else "music") }
+            Power.low(prefs) -> fact(g, R.string.lyrics, getString(R.string.lock_low), R.string.change) { Spot.Place.open(this, "power") }
+            v?.playing != true -> fact(g, R.string.lyrics, getString(R.string.check_silent))
+            muted() -> fact(g, R.string.lyrics, getString(R.string.check_muted), R.string.change) { startActivity(Intent(this, Apps::class.java)) }
+            // Only saved lyrics are left to try
+            !prefs.lyricsOnline && song?.kind == LyricKind.None -> fact(g, R.string.lyrics, getString(R.string.check_unsaved), R.string.change) { Spot.Songs.open(this, "lyrics.online") }
+            else -> fact(g, R.string.lyrics, getString(when {
+                song == null -> R.string.check_searching
+                song.failed -> R.string.check_offline
+                v.synced -> R.string.check_synced
+                song.kind == LyricKind.Plain -> R.string.check_plain
+                song.kind == LyricKind.Instrumental -> R.string.check_instrumental
+                else -> R.string.check_none
+            }))
+        }
     }
 
+    // Player itself turned off in Apps
+    private fun muted(): Boolean = try {
+        getSystemService(MediaSessionManager::class.java).getActiveSessions(ComponentName(this, Listener::class.java))
+            .firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING }?.let { !AppFilter.allowed(prefs, it.packageName) } == true
+    } catch (_: SecurityException) { false }
+
     // Today shows the time alone
-    private fun at(ms: Long): String = DateUtils.formatDateTime(this, ms, DateUtils.FORMAT_SHOW_TIME or
-        if (DateUtils.isToday(ms)) 0 else DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_ABBREV_MONTH)
-
-    private fun section() = startActivity(Intent(this, Section::class.java).putExtra(Section.MODE, Section.ISLAND))
-
-    private fun overlay() = startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
+    private fun at(ms: Long): String = if (DateUtils.isToday(ms)) Words.time(ms, this)
+        else DateUtils.formatDateTime(this, ms, DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_ABBREV_MONTH)
 
     // No song, message, or account in here
     private fun copy() {

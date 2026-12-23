@@ -8,8 +8,8 @@
     <string name="bank_stepped_any_gone">Tepi turned accessibility and the island off so banking apps can open. Turn it back on later.</string>
     <string name="lockscreen_off">Needs Accessibility. Without it Android keeps the island behind the lock screen</string>
     <string name="idle_ring_none">This screen uses the pill because its camera is not on the top edge</string>
-    <string name="status_hour">Island hidden for 1 hour</string>
-    <string name="status_landscape">Island hides in landscape</string>
+    <string name="status_hour">Hidden, back at %1$s</string>
+    <string name="status_landscape">Hidden while the screen is sideways</string>
     <string name="cal_tall">Applies in portrait</string>
     <string name="cal_wide">Applies in landscape</string>
     <string name="cal_turn">The screen is upside down. Turn it back to adjust</string>

@@ -1,17 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="section_general">Umum</string>
-    <string name="sec_general_sub">Bahasa, cadangan, tur</string>
     <string name="section_look">Tampilan</string>
-    <string name="sec_look_sub">Bentuk saat diam, kaca, warna, panel</string>
-    <string name="section_a11y">Aksesibilitas</string>
-    <string name="sec_a11y_sub">Gaya gerak</string>
-    <string name="sec_island_sub2">Posisi, penyelaras kamera, gestur</string>
-    <string name="sec_about_sub2">Apa yang baru, kirim saran, pembuat</string>
 
-    <string name="idle_shape">Saat diam</string>
-    <string name="idle_pill">Pil di sekitar kamera</string>
-    <string name="idle_ring">Cincin baterai di sekitar kamera</string>
+    <string name="idle_shape">Bentuk saat diam</string>
+    <string name="idle_pill">Pil</string>
+    <string name="idle_ring">Cincin baterai</string>
     <string name="idle_hide">Sembunyi</string>
     <string name="idle_eyes">Mata Tepi</string>
     <string name="idle_eyes_sub">Dua mata di samping kamera yang sesekali berkedip</string>
@@ -19,13 +12,13 @@
     <string name="theme">Tema</string>
     <string name="theme_dark">Gelap</string>
     <string name="theme_light">Terang</string>
-    <string name="theme_auto">Ikuti sistem</string>
-    <string name="material">Material</string>
+    <string name="theme_auto">Sistem</string>
+    <string name="material">Bahan</string>
     <string name="material_solid">Pekat</string>
-    <string name="material_liquid">Kaca Liquid</string>
-    <string name="material_frost">Frost</string>
+    <string name="material_liquid">Kaca cair</string>
+    <string name="material_frost">Kaca buram</string>
     <string name="opacity">Kepekatan</string>
-    <string name="opacity_note">Kaca Liquid paling terasa di kepekatan 70 sampai 85%. Di bawah kepekatan penuh, status bar terlihat menembus island. Island terbuka sebentar setiap kali kamu mengubah tampilan, supaya hasilnya langsung terlihat.</string>
+    <string name="opacity_note">Mengubah pil dan baris lirik. Panel yang terbuka tetap cukup pekat supaya teksnya terbaca</string>
     <string name="island_color">Warna island</string>
     <string name="island_color_auto">Ikuti tema</string>
     <string name="custom_color">Pilih sendiri</string>
@@ -33,7 +26,7 @@
     <string name="pick_sat">Kepekatan warna</string>
     <string name="pick_light">Kecerahan</string>
     <string name="pick_done">Pakai</string>
-    <string name="accent">Aksen</string>
+    <string name="accent">Warna aksen</string>
     <string name="accent_mono">Monokrom</string>
     <string name="accent_cover">Dari sampul lagu</string>
     <string name="accent_green">Hijau</string>
@@ -42,14 +35,14 @@
     <string name="accent_pink">Merah muda</string>
     <string name="outline">Garis tepi tipis</string>
     <string name="outline_sub">Island gelap tetap terlihat di layar gelap</string>
-    <string name="look_panel">Panel</string>
+    <string name="look_panel">Panel yang terbuka</string>
     <string name="panel_style">Bentuk panel</string>
-    <string name="panel_attached">Tumbuh dari kamera</string>
-    <string name="panel_floating">Kartu mengambang</string>
+    <string name="panel_attached">Menempel</string>
+    <string name="panel_floating">Mengambang</string>
     <string name="panel_width">Lebar panel</string>
-    <string name="panel_radius">Sudut</string>
+    <string name="panel_radius">Lengkung sudut</string>
     <string name="close_after">Menutup sendiri setelah</string>
-    <string name="t_sec_n">%1$d dtk</string>
+    <string name="t_sec_n">%1$d detik</string>
     <string name="look_reset">Kembalikan bawaan</string>
     <string name="look_reset_done">Tampilan dikembalikan</string>
 
@@ -58,8 +51,8 @@
     <string name="anchor_center">Tengah layar</string>
     <string name="calibrate">Penyelaras kamera</string>
     <string name="calibrate_sub">Paskan island dengan kamera HP</string>
-    <string name="calibrate_note">Geser sampai lingkaran pas mengelilingi kamera. Kotak merah adalah posisi kamera menurut Android.</string>
-    <string name="calibrate_none">Layar ini tidak punya kamera di tepi atas, jadi island duduk di tengah atas. Kamu bisa menggesernya naik atau turun.</string>
+    <string name="calibrate_note">Geser sampai lingkaran pas mengelilingi kamera. Kotak merah adalah posisi kamera menurut Android</string>
+    <string name="calibrate_none">Layar ini tidak punya kamera di tepi atas, jadi island duduk di tengah atas dan hanya bisa digeser naik atau turun</string>
     <string name="cal_x">Kiri dan kanan</string>
     <string name="cal_y">Atas dan bawah</string>
     <string name="cal_size">Ukuran lensa</string>
@@ -72,15 +65,15 @@
 
     <string name="motion">Gerak</string>
     <string name="motion_spring">Pegas</string>
-    <string name="motion_smooth">Halus, tanpa pantulan</string>
+    <string name="motion_smooth">Halus</string>
     <string name="motion_min">Minim</string>
-    <string name="motion_note">Kalau animasi dimatikan di opsi developer atau aksesibilitas Android, island berpindah tanpa gerak.</string>
+    <string name="motion_note">Kalau animasi dimatikan di opsi developer atau aksesibilitas Android, island berpindah tanpa gerak</string>
 
     <string name="language">Bahasa</string>
-    <string name="language_sub">Inggris atau Indonesia, diatur per aplikasi di Android</string>
+    <string name="language_sub">Inggris atau Indonesia, khusus Tepi</string>
     <string name="backup">Cadangan pengaturan</string>
     <string name="export_prefs">Ekspor pengaturan</string>
-    <string name="export_prefs_sub">Berkas JSON. Token, sesi, dan pasangan laptop tidak pernah ikut.</string>
+    <string name="export_prefs_sub">Disimpan sebagai berkas. Akun, token, dan sambungan laptop tidak ikut</string>
     <string name="import_prefs">Impor pengaturan</string>
     <string name="import_prefs_sub">Hanya pengaturan Tepi yang dibaca dari berkas</string>
     <string name="export_done">Pengaturan diekspor</string>
@@ -91,20 +84,18 @@
     <string name="whats_new_sub">Ringkasan Tepi %1$s</string>
     <string name="feedback">Kirim saran</string>
     <string name="feedback_sub">Ide fitur atau masalah, langsung ke pembuat Tepi</string>
-    <string name="fb_idea">Saran fitur</string>
-    <string name="fb_problem">Ada masalah</string>
+    <string name="fb_idea">Ide</string>
+    <string name="fb_problem">Masalah</string>
     <string name="fb_other">Lainnya</string>
-    <string name="fb_text_hint">Apa yang mau kamu sampaikan?</string>
-    <string name="fb_contact_hint">Email atau Instagram, kalau mau dibalas</string>
+    <string name="fb_text_hint">Idenya, atau apa yang bermasalah dan kapan</string>
+    <string name="fb_contact_hint">Email atau Instagram</string>
     <string name="fb_system">Sertakan versi Tepi dan model HP</string>
     <string name="fb_send">Kirim</string>
     <string name="fb_sent">Terkirim. Terima kasih</string>
-    <string name="fb_failed">Gagal terkirim, cek internet</string>
-    <string name="fb_rejected">Formulir menolak (%1$d)</string>
+    <string name="fb_failed">Gagal terkirim. Cek koneksi, lalu coba lagi</string>
+    <string name="fb_rejected">Gagal terkirim. Formulirnya menjawab galat %1$d</string>
     <string name="maker">Pembuat</string>
     <string name="maker_role">Membuat dan merawat Tepi</string>
-    <string name="open_profile">Buka profil</string>
-    <string name="github_sub">Kode Tepi dan proyek lainnya</string>
 
     <string name="update_channel">Pembaruan Tepi</string>
     <string name="otp_code">Kode %1$s</string>
@@ -116,8 +107,9 @@
     <string name="update_notify_sub">Cek GitHub sekali sehari, tampil di island dan panel notifikasi</string>
     <string name="update_check">Cek pembaruan</string>
     <string-array name="whats_new">
+        <item>Pengaturan dikelompokkan menurut isinya. Tiap baris menyebut keadaannya sekarang, dan semua pengaturan bisa dicari</item>
         <item>Island tampil di HP, tablet, dan layar lipat, tegak maupun mendatar. Ia sembunyi hanya selama sakelar sembunyinya menyala</item>
-        <item>Lirik di layar kunci: baris yang sedang dinyanyikan tampil besar. Nyalakan dari Aktivitas</item>
+        <item>Lirik di layar kunci: baris yang sedang dinyanyikan tampil besar. Nyalakan dari Musik dan lirik</item>
         <item>Periksa Tepi menyebutkan kenapa island tampil atau sembunyi, dan izin mana yang kurang</item>
         <item>Panel mengikuti jari saat ditarik, dan bisa dibatalkan di tengah jalan</item>
         <item>Beranda memakai dua kolom di tablet dan layar mendatar</item>
@@ -128,9 +120,9 @@
         <item>Timer dan pengingat sholat berbunyi tepat waktu walau HP sedang tidur</item>
         <item>Kode verifikasi muncul di island dengan tombol Salin</item>
         <item>Island merespons sentuhan, dan tab bergeser mengikuti jari</item>
-        <item>Warna island dan aksen bisa dipilih sendiri, kaca Liquid punya kilau di tepinya, dan island terbuka sebagai pratinjau saat kamu mengubah tampilan</item>
+        <item>Warna island dan aksen bisa dipilih sendiri, kaca cair punya kilau di tepinya, dan island terbuka sebagai pratinjau saat kamu mengubah tampilan</item>
         <item>Pilih bentuk Tepi saat diam: pil di sekitar kamera, cincin baterai, atau sembunyi</item>
-        <item>Kaca Liquid dan Frost, kepekatan, tema, dan warna aksen, termasuk dari sampul lagu</item>
+        <item>Kaca cair dan kaca buram, kepekatan, tema, dan warna aksen, termasuk dari sampul lagu</item>
         <item>Penyelaras kamera supaya island pas dengan kamera HP</item>
         <item>Panel mengambang, lebar panel, sudut, dan lama panel terbuka</item>
         <item>Gaya gerak: pegas, halus, atau minim</item>
