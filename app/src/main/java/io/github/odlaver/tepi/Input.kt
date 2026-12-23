@@ -1,9 +1,11 @@
 package io.github.odlaver.tepi
 
+import android.animation.LayoutTransition
 import android.annotation.SuppressLint
 import android.annotation.TargetApi
 import android.content.Context
 import android.graphics.PixelFormat
+import android.graphics.Rect
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.text.InputType
@@ -20,12 +22,16 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import android.window.OnBackInvokedCallback
 import android.window.OnBackInvokedDispatcher
+import kotlin.math.max
 
 // Focusable card under the island for typing
 @SuppressLint("ViewConstructor")
-class Input(context: Context, private val type: Int, private val ui: Ui) : LinearLayout(context) {
+class Input(context: Context, private val type: Int, private val ui: Ui, private val grown: (Int) -> Unit) : LinearLayout(context) {
     private val wm = context.getSystemService(WindowManager::class.java)
     private var shown = false
+    private var wide = 0
+    private var at = 0
+    private val cut = Rect()
     private var done: ((String) -> Unit)? = null
     private var back: Back? = null
     private val hint = TextView(context)
@@ -35,8 +41,12 @@ class Input(context: Context, private val type: Int, private val ui: Ui) : Linea
 
     init {
         orientation = VERTICAL
+        // New lines open with the body
+        layoutTransition = LayoutTransition().apply {
+            enableTransitionType(LayoutTransition.CHANGING)
+            setDuration(LayoutTransition.CHANGING, 200)
+        }
         val p = ui.s16.toInt()
-        setPadding(ui.pad.toInt(), p, ui.pad.toInt(), p)
         hint.textSize = 12f
         addView(hint)
         field.textSize = 14f
@@ -68,11 +78,6 @@ class Input(context: Context, private val type: Int, private val ui: Ui) : Linea
 
     // Theme can change between shows
     private fun paint() {
-        background = GradientDrawable().apply {
-            setColor(ui.surface)
-            cornerRadius = ui.radiusPanel
-            setStroke(ui.dp(1f).toInt(), ui.line)
-        }
         hint.setTextColor(ui.sub)
         field.setTextColor(ui.ink)
         field.setHintTextColor(ui.faint)
@@ -83,14 +88,21 @@ class Input(context: Context, private val type: Int, private val ui: Ui) : Linea
         send.background = GradientDrawable().apply { setColor(ui.ink); cornerRadius = ui.radiusButton }
     }
 
-    fun show(hintText: String, initial: String, x: Int, y: Int, width: Int, onDone: (String) -> Unit) {
-        if (shown) finish(false)
+    // Height it needs, before it shows
+    fun fill(hintText: String, initial: String, width: Int): Int {
         paint()
         hint.text = hintText
         field.setText(initial)
         field.setSelection(initial.length)
+        wide = width
+        measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
+        layout(0, 0, measuredWidth, measuredHeight)
+        return measuredHeight
+    }
+
+    fun show(x: Int, y: Int, onDone: (String) -> Unit) {
         val lp = WindowManager.LayoutParams(
-            width, WindowManager.LayoutParams.WRAP_CONTENT, type,
+            wide, WindowManager.LayoutParams.WRAP_CONTENT, type,
             WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH,
             PixelFormat.TRANSLUCENT,
         ).apply {
@@ -99,7 +111,11 @@ class Input(context: Context, private val type: Int, private val ui: Ui) : Linea
             this.y = y
             softInputMode = WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE or WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING
             title = "Tepi input"
+            // Same origin as the island
+            if (Build.VERSION.SDK_INT >= 30) { layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS; fitInsetsTypes = 0 }
+            else if (Build.VERSION.SDK_INT >= 28) layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
         }
+        at = y
         // Refused window counts as cancelled
         try { wm.addView(this, lp) } catch (_: Exception) { onDone(""); return }
         done = onDone
@@ -111,6 +127,18 @@ class Input(context: Context, private val type: Int, private val ui: Ui) : Linea
         }, 120)
     }
 
+    // Faded, and cut at the body's edge
+    fun reveal(a: Float, floor: Float) {
+        alpha = a
+        cut.set(0, 0, width, max(0, floor.toInt() - at))
+        clipBounds = if (cut.bottom >= height) null else cut
+    }
+
+    // Another line of text
+    override fun onSizeChanged(w: Int, h: Int, oldW: Int, oldH: Int) {
+        if (shown && oldH > 0 && h != oldH) post { grown(h) }
+    }
+
     private fun finish(send: Boolean) {
         if (!shown) return
         shown = false
@@ -118,13 +146,22 @@ class Input(context: Context, private val type: Int, private val ui: Ui) : Linea
         back = null
         val text = if (send) field.text.toString().trim() else ""
         context.getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(field.windowToken, 0)
-        try { wm.removeView(this) } catch (_: Exception) { }
+        // Fades with the island's content
+        postDelayed(off, 120)
         val cb = done
         done = null
         cb?.invoke(text)
     }
 
-    fun close() = finish(false)
+    private val off = Runnable { try { wm.removeView(this) } catch (_: Exception) { } }
+
+    fun leave() = finish(false)
+
+    fun close() {
+        leave()
+        removeCallbacks(off)
+        if (isAttachedToWindow) off.run()
+    }
 
     // Android 15 and older still send this
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {

@@ -170,11 +170,24 @@ class TourArt(context: Context) : View(context) {
     private fun act(label: String, icon: Icon?, first: Boolean = false) = Action(label, first, icon) {}
     private fun act(label: Int, icon: Icon?) = act(context.getString(label), icon)
 
-    private fun read() {
+    // The drawn clock keeps time
+    private val minute = object : Runnable {
+        override fun run() {
+            now()
+            invalidate()
+            postDelayed(this, Beat.minute())
+        }
+    }
+
+    private fun now() {
         val now = System.currentTimeMillis()
         // Lock screens leave out AM and PM
         time = Words.time(now, context).trim { !it.isDigit() }
         day = SimpleDateFormat("EEEE, d MMMM", Locale.getDefault()).format(Date(now))
+    }
+
+    private fun read() {
+        now()
         val city = Prayer.city(prefs.str("pray.city", ""))
         val due = city?.let { Prayer.next(it) }
         prayer = context.getString(R.string.pray_now, Prayer.names[due?.first ?: 4])
@@ -263,7 +276,13 @@ class TourArt(context: Context) : View(context) {
         invalidate()
     }
 
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        minute.run()
+    }
+
     override fun onDetachedFromWindow() {
+        removeCallbacks(minute)
         stop()
         super.onDetachedFromWindow()
     }

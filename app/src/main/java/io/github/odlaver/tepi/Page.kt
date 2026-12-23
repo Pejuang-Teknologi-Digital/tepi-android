@@ -609,7 +609,21 @@ abstract class Page : Activity() {
     protected fun changed() = Listener.instance?.prefsChanged()
 
     // Lighter refresh, previews on the island
-    protected fun looked() = Listener.instance?.lookChanged()
+    protected fun looked(key: String? = null) {
+        val host = Listener.instance ?: return
+        host.lookChanged()
+        val row = key?.let { col.findViewWithTag<View>(it) } ?: return
+        // The touched row stays below it
+        row.post {
+            val low = (host.island?.panelEnd ?: 0f) + dpi(12f)
+            val at = IntArray(2)
+            lane.getLocationOnScreen(at)
+            if (low + row.height > at[1] + lane.height) return@post
+            row.getLocationOnScreen(at)
+            val by = (at[1] - low).toInt()
+            if (by < 0) if (still) lane.scrollBy(0, by) else lane.smoothScrollBy(0, by)
+        }
+    }
 
     companion object {
         // Row to scroll to

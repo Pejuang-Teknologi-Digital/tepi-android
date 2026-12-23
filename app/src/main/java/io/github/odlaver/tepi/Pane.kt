@@ -171,11 +171,15 @@ class Pane : Page() {
     // Tiles wait until the slider settles
     private val settle = Runnable { for (s in shots.drop(2)) s.fit() }
 
-    private fun shown(all: Boolean = true) {
+    private fun fit(all: Boolean = true) {
         for (s in shots.take(2)) s.fit()
         col.removeCallbacks(settle)
         if (all) settle.run() else col.postDelayed(settle, 160)
-        looked()
+    }
+
+    private fun shown(key: String? = null, all: Boolean = true) {
+        fit(all)
+        looked(key)
     }
 
     private fun shot(kind: String) = LookShot(this, prefs, kind, lens = lens).also { shots.add(it) }
@@ -189,9 +193,9 @@ class Pane : Page() {
         val i = group()
         lateinit var eyes: LinearLayout
         tiles(i, getString(R.string.idle_shape), listOf("pill" to R.string.idle_pill, "ring" to R.string.idle_ring, "hide" to R.string.idle_hide).map { (v, s) -> Triple(v, getString(s), shot(v)) },
-            prefs.idleShape, getString(R.string.idle_ring_none).takeIf { !lens }, "look.idle") { prefs.idleShape = it; reveal(eyes, it == "pill"); shown(); changed() }
+            prefs.idleShape, getString(R.string.idle_ring_none).takeIf { !lens }, "look.idle") { prefs.idleShape = it; reveal(eyes, it == "pill"); fit(); changed() }
         eyes = under(i, prefs.idleShape == "pill")
-        toggle(eyes, getString(R.string.idle_eyes), getString(R.string.idle_eyes_sub), prefs.idleEyes, key = "look.idle.eyes") { prefs.idleEyes = it; shown(); changed() }
+        toggle(eyes, getString(R.string.idle_eyes), getString(R.string.idle_eyes_sub), prefs.idleEyes, key = "look.idle.eyes") { prefs.idleEyes = it; fit(); changed() }
 
         label(getString(R.string.look_body))
         val g = group()
@@ -199,61 +203,61 @@ class Pane : Page() {
         lateinit var edge: LinearLayout
         lateinit var tones: List<Swatch>
         // The palette follows light and dark
-        val repaint = { shown(); accents().forEachIndexed { n, dot -> tones[n].tones = dot.tones } }
+        val repaint = { key: String -> shown(key); accents().forEachIndexed { n, dot -> tones[n].tones = dot.tones } }
         swatches(g, getString(R.string.island_color), "look.tint", bodies(), if (prefs.tint == "custom") BODY.indexOfFirst { it.first == prefs.tintColor }.let { if (it < 0) BODY.size else it } + 1 else 0) { n, chosen ->
             when (n) {
                 0 -> { prefs.tint = "auto"; chosen(null) }
                 BODY.size + 1 -> {
                     val was = prefs.tint to prefs.tintColor
-                    pickColor(getString(R.string.island_color), prefs.tintColor, null, { prefs.tintColor = it; prefs.tint = "custom"; shown(false) }) { ok ->
+                    pickColor(getString(R.string.island_color), prefs.tintColor, null, { prefs.tintColor = it; prefs.tint = "custom"; shown(all = false) }) { ok ->
                         if (!ok) { prefs.tint = was.first; prefs.tintColor = was.second } else { chosen(prefs.tintColor); reveal(themes, false) }
-                        repaint()
+                        repaint("look.tint")
                     }
                     return@swatches
                 }
                 else -> { prefs.tintColor = BODY[n - 1].first; prefs.tint = "custom"; chosen(null) }
             }
             reveal(themes, n == 0)
-            repaint()
+            repaint("look.tint")
         }
         themes = under(g, prefs.tint != "custom")
-        choice(themes, getString(R.string.theme), listOf("dark" to getString(R.string.theme_dark), "light" to getString(R.string.theme_light), "auto" to getString(R.string.theme_auto)), prefs.theme, key = "look.tint.theme") { prefs.theme = it; repaint() }
+        choice(themes, getString(R.string.theme), listOf("dark" to getString(R.string.theme_dark), "light" to getString(R.string.theme_light), "auto" to getString(R.string.theme_auto)), prefs.theme, key = "look.tint.theme") { prefs.theme = it; repaint("look.tint.theme") }
         lateinit var clear: Bar
         tiles(g, getString(R.string.material), listOf("solid" to R.string.material_solid, "liquid" to R.string.material_liquid, "frost" to R.string.material_frost).map { (v, s) -> Triple(v, getString(s), shot(v)) }, prefs.material, key = "look.material") {
             // Glass needs to let some light through
             if (it == "liquid" && prefs.opacity == 100) { prefs.opacity = 80; clear.progress = 80 }
             prefs.material = it
             reveal(edge, it == "solid")
-            repaint()
+            repaint("look.material")
         }
-        clear = slider(g, getString(R.string.opacity), 60, 100, prefs.opacity, { "$it%" }, "look.opacity", getString(R.string.opacity_note)) { prefs.opacity = it; shown(false) }
+        clear = slider(g, getString(R.string.opacity), 60, 100, prefs.opacity, { "$it%" }, "look.opacity", getString(R.string.opacity_note)) { prefs.opacity = it; shown(all = false) }
         edge = under(g, prefs.material == "solid")
-        toggle(edge, getString(R.string.outline), getString(R.string.outline_sub), prefs.outline, key = "look.material.outline") { prefs.outline = it; shown() }
+        toggle(edge, getString(R.string.outline), getString(R.string.outline_sub), prefs.outline, key = "look.material.outline") { prefs.outline = it; shown("look.material.outline") }
         val names = ACCENTS.map { it.first }
         tones = swatches(g, getString(R.string.accent), "look.accent", accents(), names.indexOf(prefs.accent).coerceAtLeast(0)) { n, chosen ->
-            if (names[n] != "custom") { prefs.accent = names[n]; chosen(null); shown(); return@swatches }
+            if (names[n] != "custom") { prefs.accent = names[n]; chosen(null); shown("look.accent"); return@swatches }
             val was = prefs.accent to prefs.accentColor
-            pickColor(getString(R.string.accent), prefs.accentColor, ACCENT, { prefs.accentColor = it; prefs.accent = "custom"; shown(false) }) { ok ->
+            pickColor(getString(R.string.accent), prefs.accentColor, ACCENT, { prefs.accentColor = it; prefs.accent = "custom"; shown(all = false) }) { ok ->
                 if (ok) chosen(prefs.accentColor) else { prefs.accent = was.first; prefs.accentColor = was.second }
-                shown()
+                shown("look.accent")
             }
         }
 
         label(getString(R.string.look_panel))
         val p = group()
-        tiles(p, getString(R.string.panel_style), listOf(LookShot.ATTACHED to R.string.panel_attached, LookShot.FLOATING to R.string.panel_floating).map { (v, s) -> Triple(v, getString(s), shot(v)) }, prefs.panelStyle, key = "look.panel") { prefs.panelStyle = it; shown() }
+        tiles(p, getString(R.string.panel_style), listOf(LookShot.ATTACHED to R.string.panel_attached, LookShot.FLOATING to R.string.panel_floating).map { (v, s) -> Triple(v, getString(s), shot(v)) }, prefs.panelStyle, key = "look.panel") { prefs.panelStyle = it; shown("look.panel") }
         val screen = resources.configuration.smallestScreenWidthDp
         val range = if (big()) Prefs.BIG_MIN..minOf(Prefs.BIG_MAX, screen - 32) else 300..minOf(420, screen - 32)
         // No room to change when narrow
         if (range.last > range.first) slider(p, getString(R.string.panel_width), range.first, range.last, (if (big()) prefs.widthBigDp else prefs.widthDp).coerceIn(range), { getString(R.string.of_screen, it * 100 / screen) }, "look.width") {
             if (big()) prefs.widthBigDp = it else prefs.widthDp = it
-            shown(false)
+            shown(all = false)
         }
-        slider(p, getString(R.string.panel_radius), 12, 36, prefs.radiusDp, { "${(it - 12) * 100 / 24}%" }, "look.radius") { prefs.radiusDp = it; shown(false) }
+        slider(p, getString(R.string.panel_radius), 12, 36, prefs.radiusDp, { "${(it - 12) * 100 / 24}%" }, "look.radius") { prefs.radiusDp = it; shown(all = false) }
         choice(p, getString(R.string.close_after), listOf(5, 9, 15, 30).map { it to getString(R.string.t_sec_n, it) }, prefs.closeSec, key = "look.close") { prefs.closeSec = it }
 
         label(getString(R.string.motion))
-        choice(group(), getString(R.string.motion_title), listOf("spring" to getString(R.string.motion_spring), "smooth" to getString(R.string.motion_smooth), "min" to getString(R.string.motion_min)), prefs.motion, key = "look.motion") { prefs.motion = it; changed() }
+        choice(group(), getString(R.string.motion_title), listOf("spring" to getString(R.string.motion_spring), "smooth" to getString(R.string.motion_smooth), "min" to getString(R.string.motion_min)), prefs.motion, key = "look.motion") { prefs.motion = it; changed(); looked("look.motion") }
         note(getString(R.string.motion_note))
 
         col.addView(Cells(this, dpi(10f)).apply {
