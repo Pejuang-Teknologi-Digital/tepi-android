@@ -28,6 +28,7 @@ class GlassShader {
         light(1f, 0f, 1f, 0f)
         sweep(0f, 1f, 0f)
         edges(0f, 0f, 0f)
+        lid(-1e5f, 1f, 1f)
         sh.setFloatUniform("bend", 0f, 0f)
     }
 
@@ -91,6 +92,9 @@ class GlassShader {
         sh.setFloatUniform("veil", top, max(1f, tall))
     }
 
+    // Denser above this line
+    fun lid(y: Float, tall: Float, a: Float) = sh.setFloatUniform("lid", y, max(1f, tall), a)
+
     // Heights and strengths of the two lights
     fun light(sheen: Float, a: Float, bounce: Float, b: Float) = sh.setFloatUniform("light", max(1f, sheen), a, max(1f, bounce), b)
 
@@ -130,6 +134,7 @@ uniform float3 edge;
 uniform float4 rimA;
 uniform float4 rimG;
 uniform float3 part;
+uniform float3 lid;
 uniform float3 high;
 uniform float3 low;
 uniform float3 base;
@@ -180,7 +185,7 @@ half4 main(float2 p) {
     if (d > line.x + 1.0) return half4(0.0);
     float inside = clamp(0.5 - d, 0.0, 1.0);
     float down = clamp((p.y - box.y) / max(1.0, box.w - box.y), 0.0, 1.0);
-    half4 o = half4(half3(mix(high, low, down)), 1.0) * half(part.x);
+    half4 o = half4(half3(mix(high, low, down)), 1.0) * half(mix(lid.z, part.x, clamp((p.y - lid.x) / lid.y, 0.0, 1.0)));
     if (part.y > 0.0) {
         o = over(o, cover.eval((p - art.xy) * art.z + art.w).rgb, part.y);
         o = over(o, half3(base), part.y * mix(1.0, 0.72, clamp((p.y - veil.x) / veil.y, 0.0, 1.0)));

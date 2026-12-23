@@ -51,7 +51,7 @@
     <string name="battery_sub">Without this, Android may pause Tepi while the screen is off</string>
     <string name="turn_on">Turn on</string>
     <string name="camera_tap">Tap the camera for Home</string>
-    <string name="camera_tap_sub">Tap or swipe down on the camera when the island is hidden</string>
+    <string name="camera_tap_sub">Tap the camera while the island is hidden</string>
     <string name="camera_tap_off">Needs Accessibility</string>
     <string name="triggers">Other ways in</string>
     <string name="triggers_sub">Quick Settings tile Tepi, and long press on the Tepi icon</string>

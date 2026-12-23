@@ -26,6 +26,14 @@ object Oem {
         else -> Family.Other
     }
 
+    // Swipes from the top open its shade
+    val takesSwipe = family == Family.Xiaomi
+
+    // HyperOS 3 draws a pill there too
+    fun island(c: Context) = family == Family.Xiaomi && try {
+        Settings.System.getInt(c.contentResolver, "notification_focus_protocol", 0) >= 3
+    } catch (_: Exception) { false }
+
     private val pages: List<ComponentName> = when {
         listOf("xiaomi", "redmi", "poco").any { it in brand } -> listOf(
             ComponentName("com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity"),

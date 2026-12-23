@@ -168,7 +168,7 @@ class Section : Page() {
             Triple(GestureShot.TAP, R.string.g_tap, R.string.g_tap_sub), Triple(GestureShot.DOWN, R.string.g_down, R.string.g_down_sub),
             Triple(GestureShot.UP, R.string.g_up, R.string.g_up_sub), Triple(GestureShot.HOLD, R.string.g_hold, R.string.g_hold_sub),
             Triple(GestureShot.SIDE, R.string.g_side, R.string.g_side_sub), Triple(GestureShot.TILE, R.string.triggers, R.string.triggers_sub),
-        )
+        ).filter { it.first != GestureShot.DOWN || !Oem.takesSwipe }
         val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; tag = "gestures" }
         for (pair in each.chunked(if (tight) 1 else 2)) {
             val line = LinearLayout(this)

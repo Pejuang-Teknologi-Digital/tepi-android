@@ -281,7 +281,7 @@ class MainActivity : Page() {
     private fun guide() {
         val g = group()
         g.addView(FrameLayout(this).apply {
-            addView(GestureShot(context, GestureShot.DOWN), FrameLayout.LayoutParams(MATCH_PARENT, dpi(112f)).apply { setMargins(dpi(8f), dpi(8f), dpi(8f), 0) })
+            addView(GestureShot(context, GestureShot.TAP), FrameLayout.LayoutParams(MATCH_PARENT, dpi(112f)).apply { setMargins(dpi(8f), dpi(8f), dpi(8f), 0) })
             addView(tool(Icon.Close, getString(R.string.close)) { prefs.set(GUIDED, true); rebuild() }, FrameLayout.LayoutParams(dpi(44f), dpi(44f), Gravity.END).apply { setMargins(0, dpi(10f), dpi(10f), 0) })
         })
         g.addView(LinearLayout(this).apply {

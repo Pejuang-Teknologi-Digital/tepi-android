@@ -21,8 +21,9 @@ import kotlin.math.min
 import kotlin.math.sin
 
 // What the island is made of
-class Glass(private val ui: Ui, private val prefs: Prefs) {
+class Glass(private val ui: Ui, private val prefs: Prefs, private val shut: Boolean = false) {
     private val body = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val lid = Paint(Paint.ANTI_ALIAS_FLAG)
     private val veil = Paint(Paint.ANTI_ALIAS_FLAG)
     private val cover = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val sheen = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -67,6 +68,7 @@ class Glass(private val ui: Ui, private val prefs: Prefs) {
         val deep = if (thick) shade(base, if (dark) 0f else -0.02f) else base
         body.color = base
         body.shader = if (thick) LinearGradient(0f, 0f, 0f, 1f, high, deep, Shader.TileMode.CLAMP) else null
+        lid.shader = LinearGradient(0f, 0f, 0f, 1f, high, clear(high, 0f), Shader.TileMode.CLAMP)
         veil.shader = LinearGradient(0f, 0f, 0f, 1f, intArrayOf(base, clear(base, VEIL)), floatArrayOf(0f, 1f), Shader.TileMode.CLAMP)
         // Top light, faint bounce at the bottom
         hiA = if (dark) SHEEN else 150
@@ -123,6 +125,8 @@ class Glass(private val ui: Ui, private val prefs: Prefs) {
         val band = w * 0.45f
         s.sweep(now.left - band + (w + band) * open, band, if (liquid && open > 0.02f && open < 0.98f) sweepA / 255f * a * sin(PI * open).toFloat() else 0f)
         s.edges(if (thick || edged) rim.alpha / 255f * a else 0f, if (liquid) GLOW / 255f * a else 0f, if (thick) lip.alpha / 255f * a else 0f)
+        // Solid by the camera, glass below
+        if (shut) s.lid(top, ui.s16, a)
         s.draw(c, now, (solid + (dense - solid) * open) / 255f * a, if (art != null) a * music else 0f, if (thick) POOL * a * music else 0f)
     }
 
@@ -133,6 +137,12 @@ class Glass(private val ui: Ui, private val prefs: Prefs) {
         body.shader?.let { m.setScale(1f, h); m.postTranslate(0f, now.top); it.setLocalMatrix(m) }
         body.alpha = ((solid + (dense - solid) * open) * a).toInt()
         c.drawPath(shape, body)
+        if (shut) {
+            m.setScale(1f, ui.s16); m.postTranslate(0f, top)
+            lid.shader.setLocalMatrix(m)
+            lid.alpha = (255 * a).toInt()
+            c.drawPath(shape, lid)
+        }
         val art = backdrop
         if (art != null && music > 0.01f) {
             val s = max(w, h) / art.width
@@ -224,7 +234,6 @@ class Glass(private val ui: Ui, private val prefs: Prefs) {
         val x0 = card.left - blur * 2; val x1 = card.right + blur * 2
         val y0 = card.top - blur * 2 + drop; val y1 = card.bottom + blur * 2 + drop
         for (iy in 0..2) for (ix in 0..2) {
-            if (ix == 1 && iy == 1) continue
             src.set(slice(ix, cut, bmp.width), slice(iy, cut, bmp.height), slice(ix + 1, cut, bmp.width), slice(iy + 1, cut, bmp.height))
             dst.set(edge(ix, x0, x1, cut), edge(iy, y0, y1, cut), edge(ix + 1, x0, x1, cut), edge(iy + 1, y0, y1, cut))
             c.drawBitmap(bmp, src, dst, shadowPaint)

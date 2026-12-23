@@ -47,6 +47,10 @@ class Screen(private val view: View, private val display: Display, private val u
         private set
     val landscape get() = w > h
 
+    // The system's own pill sits below
+    private val rival = Oem.island(view.context)
+    val shared get() = rival && lens && !landscape
+
     // Some displays have no status bar
     var barKnown = false
         private set
@@ -221,10 +225,12 @@ class Screen(private val view: View, private val display: Display, private val u
 
     private fun shape(cut: DisplayCutout?) {
         val pad = PAD_DP.dp
-        pill.set(hole.left - pad, max(0f, hole.top - pad), hole.right + pad, hole.bottom + pad)
-        if (pill.height() < ui.dp(PILL_DP)) pill.bottom = pill.top + ui.dp(PILL_DP)
+        val tall = max(hole.height() + pad * 2, ui.dp(if (shared) SHARED_DP else PILL_DP))
+        // Same air above and below the lens
+        val top = max(0f, hole.centerY() - tall / 2)
+        pill.set(hole.left - pad, top, hole.right + pad, top + tall)
         statusBottom = max(pill.bottom, barTop(cut))
-        wingBase = max(pill.height() * 1.3f, ui.dp(36f))
+        wingBase = if (shared) ui.dp(SHARED_WING_DP) else max(pill.height() * 1.3f, ui.dp(36f))
         // Idle pill hugs the camera
         val rw = pill.height() * if (prefs.idleEyes) 3.4f else 2.2f
         val gap = ui.s4
@@ -244,6 +250,9 @@ class Screen(private val view: View, private val display: Display, private val u
         const val BIG_DP = 600
         private const val PILL_DP = 30f
         private const val PAD_DP = 5f
+        // Just past HyperOS's 35 by 109 dp
+        private const val SHARED_DP = 36f
+        private const val SHARED_WING_DP = 41f
 
         fun suffix(big: Boolean, landscape: Boolean) = (if (big) ".b" else "") + (if (landscape) ".l" else "")
     }

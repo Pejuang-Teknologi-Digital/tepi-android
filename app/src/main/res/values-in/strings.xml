@@ -50,7 +50,7 @@
     <string name="battery_sub">Tanpa ini, Android bisa menjeda Tepi saat layar mati</string>
     <string name="turn_on">Nyalakan</string>
     <string name="camera_tap">Ketuk kamera untuk Beranda</string>
-    <string name="camera_tap_sub">Ketuk atau geser ke bawah di kamera saat island tersembunyi</string>
+    <string name="camera_tap_sub">Ketuk kamera saat island tersembunyi</string>
     <string name="camera_tap_off">Butuh Aksesibilitas</string>
     <string name="triggers">Cara lain membuka</string>
     <string name="triggers_sub">Tile Tepi di Quick Settings, dan tahan ikon Tepi</string>
