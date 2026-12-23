@@ -1,5 +1,6 @@
 package io.github.odlaver.tepi
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
@@ -24,7 +25,7 @@ import kotlin.math.sqrt
 class LyricSheet(context: Context) {
     private val density = context.resources.displayMetrics.density
     // Huge system fonts: one word per row
-    private val scale = density * min(context.resources.configuration.fontScale, MAX_FONT)
+    private val scale = density * min(context.resources.configuration.fontScale, Ui.MAX_FONT)
 
     // Rows cut once, off main thread
     private class Cell(val rows: Array<String>, val x: FloatArray, val w: FloatArray, val base: FloatArray, val top: FloatArray, val y: Float, val height: Float)
@@ -119,6 +120,8 @@ class LyricSheet(context: Context) {
         }
     }
 
+    // Same value as the API 29 name
+    @SuppressLint("WrongConstant")
     private fun cut(text: String, p: TextPaint, w: Int, rows: Int, mid: Boolean, y: Float, empty: Float): Cell {
         if (text.isBlank()) return Cell(emptyArray(), FloatArray(0), FloatArray(0), FloatArray(0), FloatArray(0), y, empty)
         val sl = StaticLayout.Builder.obtain(text, 0, text.length, p, w)
@@ -247,7 +250,6 @@ class LyricSheet(context: Context) {
 
     companion object {
         val SCROLL = Tune(170f, 26f)
-        private const val MAX_FONT = 1.3f
         private const val SPACING = 1.18f
         private const val PAST = 0.30f
         private const val SOON = 0.62f

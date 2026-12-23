@@ -441,7 +441,7 @@ class Island(
     override fun input(hint: String, initial: String, done: (String) -> Unit) {
         val card = input ?: Input(context, type, ui) { write.tall = it.toFloat(); refresh() }.also { input = it }
         card.close()
-        write.tall = card.fill(hint, initial, fieldWide()).toFloat()
+        write.tall = card.fill(hint, initial, fieldWide(), keep = !(trusted && keyguard.isKeyguardLocked)).toFloat()
         main.removeCallbacks(closePanel)
         before = opened
         opened = write
@@ -593,8 +593,8 @@ class Island(
         if (quiet != was && quiet != Hide.None && !locked) { lastHide = quiet; lastHideAt = System.currentTimeMillis() }
         if (quiet != was && quiet == Hide.Fullscreen) fullAt = SystemClock.elapsedRealtime()
         idle = if (calibrating || onStep != null) "pill" else Show.idle(look)
-        // The field opens while the lock leaves
-        if (quiet == Hide.LockNeedsAccess && opened !== write) opened = null
+        // Tile and field survive a leaving lock
+        if (quiet == Hide.LockNeedsAccess && was != quiet && opened !== write) opened = null
         pick(opened, null)
         kind = picked
         primary = first
@@ -1033,7 +1033,7 @@ class Island(
             val least = if (drag == Drag.Close) to.box.height() else restH
             val part = ((now.height() - least) / max(1f, layout.height() - least)).coerceIn(0f, 1f)
             // Between pages it stays fully open
-            openness = if (pulling) part else if (kind == Kind.Panel) max(openness, part) else min(openness, part)
+            openness = if (drag == Drag.Open || (pulling && kind == Kind.Panel)) part else if (kind == Kind.Panel) max(openness, part) else min(openness, part)
             val song = openness * if (drag == Drag.Open && dragged === music) entering() else coverK.value.coerceIn(0f, 1f)
             if (gap.value > 0.5f && now.bottom - split.value > ui.dp(40f)) {
                 box.set(now.left, split.value + gap.value, now.right, now.bottom)
@@ -1092,6 +1092,8 @@ class Island(
     }
 
     private fun layer(c: Canvas, s: Scene?, k: Kind, a: Float, pages: List<Scene>) {
+        // The field window fades along
+        if (a <= 0.01f && s === write) input?.reveal(0f, now.bottom)
         if (a <= 0.01f || s == null || k == Kind.Hidden) return
         c.save()
         // Content settles in from slightly small

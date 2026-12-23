@@ -39,6 +39,9 @@ class Input(context: Context, private val type: Int, private val ui: Ui, private
     private var draft = ""
     private var about = ""
     private var leftAt = 0L
+
+    // False above a lock screen
+    private var keep = true
     private val hint = TextView(context)
     private val field = EditText(context)
     private lateinit var cancel: TextView
@@ -94,9 +97,10 @@ class Input(context: Context, private val type: Int, private val ui: Ui, private
     }
 
     // Height it needs, before it shows
-    fun fill(hintText: String, initial: String, width: Int): Int {
+    fun fill(hintText: String, initial: String, width: Int, keep: Boolean): Int {
         paint()
-        val fresh = SystemClock.elapsedRealtime() - leftAt < DRAFT_MS
+        this.keep = keep
+        val fresh = keep && SystemClock.elapsedRealtime() - leftAt < DRAFT_MS
         hint.text = hintText
         field.setText(if (initial.isEmpty() && fresh && about == hintText) draft else initial)
         field.setSelection(field.length())
@@ -171,9 +175,11 @@ class Input(context: Context, private val type: Int, private val ui: Ui, private
         back = null
         val typed = field.text.toString()
         val text = if (send) typed.trim() else ""
-        draft = if (send) "" else typed
-        about = hint.text.toString()
-        leftAt = SystemClock.elapsedRealtime()
+        if (keep) {
+            draft = if (send) "" else typed
+            about = hint.text.toString()
+            leftAt = SystemClock.elapsedRealtime()
+        }
         context.getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(field.windowToken, 0)
         // Fades with the island's content
         postDelayed(off, 120)

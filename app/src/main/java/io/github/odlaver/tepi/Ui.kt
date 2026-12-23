@@ -14,12 +14,15 @@ import android.text.TextPaint
 import android.text.TextUtils
 import android.util.TypedValue
 import kotlin.math.max
+import kotlin.math.min
 
 // Design tokens and island drawing kit
 class Ui(context: Context) {
     private val res = context.resources
     fun dp(v: Float) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, res.displayMetrics)
-    fun sp(v: Float) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, v, res.displayMetrics)
+
+    // Row heights are fixed, so growth stops
+    fun sp(v: Float) = min(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, v, res.displayMetrics), dp(v * MAX_FONT))
 
     // Spacing scale
     val s4 = dp(4f)
@@ -227,6 +230,8 @@ class Ui(context: Context) {
         if (text.isEmpty()) { this.icon(c, icon, r.centerX(), r.centerY(), iconS, fg, a); return }
         val gap = dp(6f)
         val room = r.width() - s16 - iconS - gap
+        // Short of room, words win
+        if (wide(text, p) > room) { centered(c, text, p, r.centerX(), r.centerY(), r.width() - s16, a); return }
         val f = fit(text, p, room)
         val t = f.out
         val w = iconS + gap + f.w
@@ -271,7 +276,8 @@ class Ui(context: Context) {
 
     private fun two(b: StringBuilder, v: Long) { if (v < 10) b.append('0'); b.append(v) }
 
-    private companion object {
-        const val RUNS = 64
+    companion object {
+        const val MAX_FONT = 1.3f
+        private const val RUNS = 64
     }
 }
