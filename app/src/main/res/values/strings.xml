@@ -94,6 +94,7 @@
     <string name="publisher_name" translatable="false">R. Revaldo Vabiansyah</string>
     <string name="back">Back</string>
     <string name="note_new">New note</string>
+    <string name="note_one">Note</string>
     <string name="notes_empty">No notes yet</string>
     <string name="notes_count">%1$d notes</string>
     <string name="note_pinned">Pinned</string>

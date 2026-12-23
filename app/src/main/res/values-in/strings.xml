@@ -92,12 +92,13 @@
     <string name="reads_sub">Per izin, dan apa yang keluar dari HP</string>
     <string name="back">Kembali</string>
     <string name="note_new">Catatan baru</string>
+    <string name="note_one">Catatan</string>
     <string name="notes_empty">Belum ada catatan</string>
     <string name="notes_count">%1$d catatan</string>
     <string name="note_pinned">Disematkan</string>
     <string name="note_latest">Catatan terbaru</string>
     <string name="pin">Sematkan</string>
-    <string name="unpin">Lepas</string>
+    <string name="unpin">Lepas sematan</string>
     <string name="delete">Hapus</string>
     <string name="shelf_how">Bagikan teks, tautan, atau file ke Tepi, atau pilih teks lalu Simpan ke Tepi. File maks 25 MB, 20 item</string>
     <string name="shelf_empty">Rak masih kosong</string>

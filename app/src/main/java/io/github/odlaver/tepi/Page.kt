@@ -241,7 +241,7 @@ abstract class Page : Activity() {
 
     // drop moves the side below text
     protected fun row(g: LinearLayout, title: String, detail: String? = null, trailing: View? = null, icon: Icon? = null,
-        lead: View? = icon?.let { glyph(it) }, key: String = title, drop: Boolean = false, onClick: (() -> Unit)? = null): LinearLayout {
+        lead: View? = icon?.let { glyph(it) }, key: String = title, drop: Boolean = false, go: Boolean = true, onClick: (() -> Unit)? = null): LinearLayout {
         line(g, if (lead != null) 64f else 16f)
         val tall = !detail.isNullOrEmpty()
         // A rebuild gives focus back by tag
@@ -258,7 +258,7 @@ abstract class Page : Activity() {
         if (!detail.isNullOrEmpty()) texts.addView(small(detail).apply { setPadding(0, dpi(2f), 0, 0) })
         val box = shell(g, lead, if (state || under || trailing == null) texts else Beside(this, dpi(12f), tight || drop).apply { addView(texts); addView(trailing) }, tall, key)
         if (onClick != null) {
-            if (trailing == null || trailing is TextView) box.addView(arrow())
+            if (go && (trailing == null || trailing is TextView)) box.addView(arrow())
             box.background = ripple(null)
             box.press(18f, ink, onClick)
         }

@@ -11,6 +11,7 @@ import android.database.MatrixCursor
 import android.net.Uri
 import android.os.ParcelFileDescriptor
 import android.provider.OpenableColumns
+import android.text.format.Formatter
 import android.webkit.MimeTypeMap
 import org.json.JSONArray
 import org.json.JSONObject
@@ -131,6 +132,18 @@ class Shelf(private val context: Context) {
     fun there(item: ShelfItem): Boolean {
         val u = uriOf(item) ?: return false
         return try { context.contentResolver.query(u, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { it.moveToFirst() } == true } catch (_: Exception) { false }
+    }
+
+    // "From the laptop · 2.8 MB · 19:41"
+    fun about(item: ShelfItem): String {
+        val kind = context.getString(when {
+            item.isText -> R.string.shelf_kind_text
+            item.way == ShelfItem.IN -> R.string.shelf_from_laptop
+            item.way == ShelfItem.OUT -> R.string.shelf_to_laptop
+            else -> R.string.shelf_kind_file
+        })
+        val at = Words.stamp(context, item.id)
+        return if (item.size > 0) "$kind · ${Formatter.formatShortFileSize(context, item.size)} · $at" else "$kind · $at"
     }
 
     fun copy(item: ShelfItem) {

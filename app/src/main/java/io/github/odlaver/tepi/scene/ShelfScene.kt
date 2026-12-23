@@ -62,18 +62,7 @@ class ShelfScene(host: Host, private val shelf: Shelf, private val pc: Pc, priva
         if (list === from && on == linked) return
         from = list
         linked = on
-        lines = list.take(ITEMS).map { Line(it.text?.trim()?.take(LONG)?.replace('\n', ' ') ?: it.name ?: "file", about(it)) }
-    }
-
-    private fun about(it: ShelfItem): String {
-        val kind = host.ctx.getString(when {
-            it.isText -> R.string.shelf_kind_text
-            it.way == ShelfItem.IN -> R.string.shelf_from_laptop
-            it.way == ShelfItem.OUT -> R.string.shelf_to_laptop
-            else -> R.string.shelf_kind_file
-        })
-        val at = Words.stamp(host.ctx, it.id)
-        return if (it.size > 0) "$kind · ${size(it.size)} · $at" else "$kind · $at"
+        lines = list.take(ITEMS).map { Line(it.text?.trim()?.take(LONG)?.replace('\n', ' ') ?: it.name ?: "file", shelf.about(it)) }
     }
 
     private fun plan() {

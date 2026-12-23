@@ -77,7 +77,8 @@
     <!-- Shared -->
     <string name="restricted_title">Dikunci Android</string>
     <string name="no_browser">Tidak ada aplikasi di HP ini yang bisa membuka tautan</string>
-    <string name="no_files">Tidak ada aplikasi berkas di HP ini</string>
+    <string name="no_files">Tidak ada aplikasi file di HP ini</string>
+    <string name="no_app">Tidak ada aplikasi di HP ini yang bisa membukanya</string>
     <string name="checking">Memeriksa</string>
     <string name="loading">Memuat</string>
     <string name="not_connected">Belum tersambung</string>

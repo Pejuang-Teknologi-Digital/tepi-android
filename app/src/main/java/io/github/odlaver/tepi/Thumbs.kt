@@ -22,6 +22,8 @@ class Thumbs(private val ctx: Context, private val px: Int, private val ready: (
         override fun removeEldestEntry(e: MutableMap.MutableEntry<Long, Bitmap>) = (size > MOST).also { if (it) asked.remove(e.key) }
     }
 
+    fun close() = pool.shutdown()
+
     fun of(item: ShelfItem, uri: Uri?): Bitmap? {
         val still = item.mime.orEmpty().startsWith("image/")
         if (uri == null || !still && !item.mime.orEmpty().startsWith("video/")) return null
