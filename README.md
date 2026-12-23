@@ -1,5 +1,7 @@
 # Tepi untuk Android
 
+<img src="docs/banner.webp" alt="Tepi untuk Android: lirik di layar kunci dan Rak di island">
+
 Dynamic island di sekitar kamera depan, untuk HP, tablet, dan layar lipat Android. Saudara dari [Tepi untuk Windows](https://github.com/odlaver/tepi).
 
 **[Unduh APK](https://github.com/odlaver/tepi-android/releases/latest) · [Halaman Tepi](https://odlaver.github.io/tepi/)**
@@ -11,7 +13,7 @@ Dynamic island di sekitar kamera depan, untuk HP, tablet, dan layar lipat Androi
   <img src="docs/kunci.webp" width="24%" alt="Lirik tampil besar di layar kunci">
 </p>
 
-Saat tidak ada apa-apa, Tepi hanya pil hitam yang menyatu dengan kamera. Ia membesar saat ada yang terjadi: lagu yang diputar, pesan masuk, panggilan, unduhan, navigasi, timer, kelas berikutnya, dan waktu sholat. Ditulis dengan Kotlin; satu-satunya pustaka luar adalah pemindai QR dari Play services. APK utama (Lite) sekitar 685 KB, dan varian Full menambahkan terjemahan di HP lewat ML Kit. Tampilannya tersedia dalam bahasa Indonesia dan Inggris.
+Saat tidak ada apa-apa, Tepi hanya pil hitam yang menyatu dengan kamera. Ia membesar saat ada yang terjadi: lagu yang diputar, pesan masuk, panggilan, unduhan, navigasi, timer, kelas berikutnya, dan waktu sholat. Ditulis dengan Kotlin; satu-satunya pustaka luar adalah pemindai QR dari Play services. APK utama (Lite) sekitar 686 KB, dan varian Full menambahkan terjemahan di HP lewat ML Kit. Tampilannya tersedia dalam bahasa Indonesia dan Inggris.
 
 ## Baru di 2.6.1
 
@@ -82,8 +84,8 @@ Diukur di Redmi Note 14 (Android 16, layar 120 Hz):
 |---|---|
 | Island diam | 0 bingkai digambar |
 | Timer berjalan di pil | 1 bingkai per detik |
-| Panel dibuka dan ditutup 20 kali | 4 dari 4.136 bingkai terlambat |
-| Ukuran APK Lite | 685 KB |
+| Panel dibuka dan ditutup 20 kali | 0 dari 3.238 bingkai terlambat |
+| Ukuran APK Lite | 686 KB |
 
 ## Pasang
 
