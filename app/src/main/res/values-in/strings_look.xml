@@ -89,9 +89,6 @@
 
     <string name="whats_new">Apa yang baru</string>
     <string name="whats_new_sub">Ringkasan Tepi %1$s</string>
-    <string name="tour">Tur Tepi</string>
-    <string name="tour_sub">Kenalan lagi dengan fitur utama Tepi</string>
-    <string name="tour_start">Mulai tur</string>
     <string name="feedback">Kirim saran</string>
     <string name="feedback_sub">Ide fitur atau masalah, langsung ke pembuat Tepi</string>
     <string name="fb_idea">Saran fitur</string>
@@ -109,21 +106,6 @@
     <string name="open_profile">Buka profil</string>
     <string name="github_sub">Kode Tepi dan proyek lainnya</string>
 
-    <string name="tour_skip">Lewati</string>
-    <string name="tour_next">Lanjut</string>
-    <string name="tour_done">Mulai pakai Tepi</string>
-    <string name="tour1_title">Island di sekitar kamera</string>
-    <string name="tour1_body">Tepi duduk di kamera dan membesar saat ada yang terjadi: lagu, pesan, panggilan, unduhan, timer, atau waktu sholat.</string>
-    <string name="tour2_title">Ketuk, geser, tahan</string>
-    <string name="tour2_body">Ketuk island untuk membuka. Geser ke bawah untuk panel, ke atas untuk menutup, ke samping untuk pindah tab. Tahan untuk aksi cepat seperti timer, catatan, dan Mode bank.</string>
-    <string name="tour3_title">Atur sesukamu</string>
-    <string name="tour3_body">Pilih bentuk Tepi saat tidak ada apa-apa. Pilihan ini, kaca, dan warnanya bisa diganti nanti di Tampilan.</string>
-    <string name="tour4_title">Pas dengan kamera</string>
-    <string name="tour4_body">Kalau island tidak pas dengan kamera, buka Penyelaras kamera lalu geser sampai cocok. Di tablet dan layar mendatar, island duduk di tengah atas.</string>
-    <string name="tour5_title">Nyambung ke laptop</string>
-    <string name="tour5_body">Bersama Tepi untuk Windows, jawab agent coding, salin kode, dan kirim berkas antara HP dan laptop. Sambungkan dari Integrasi, Laptop.</string>
-    <string name="tour6_title">Ringan sejak awal</string>
-    <string name="tour6_body">Tanpa akun, iklan, atau analitik. Tepi tidak menggambar apa pun saat diam dan hanya butuh izin di layar berikutnya.</string>
     <string name="update_channel">Pembaruan Tepi</string>
     <string name="otp_code">Kode %1$s</string>
     <string name="otp_island">Kode verifikasi di island</string>

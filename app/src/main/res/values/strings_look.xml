@@ -89,9 +89,6 @@
 
     <string name="whats_new">What\'s new</string>
     <string name="whats_new_sub">Summary of Tepi %1$s</string>
-    <string name="tour">Tepi tour</string>
-    <string name="tour_sub">Meet Tepi\'s main features again</string>
-    <string name="tour_start">Start tour</string>
     <string name="feedback">Send feedback</string>
     <string name="feedback_sub">A feature idea or a problem, straight to Tepi\'s maker</string>
     <string name="fb_idea">Feature idea</string>
@@ -109,21 +106,6 @@
     <string name="open_profile">Open profile</string>
     <string name="github_sub">Tepi\'s code and other projects</string>
 
-    <string name="tour_skip">Skip</string>
-    <string name="tour_next">Next</string>
-    <string name="tour_done">Start using Tepi</string>
-    <string name="tour1_title">An island around your camera</string>
-    <string name="tour1_body">Tepi sits at the camera and grows when something happens: a song, a message, a call, a download, a timer, or prayer time.</string>
-    <string name="tour2_title">Tap, swipe, hold</string>
-    <string name="tour2_body">Tap the island to open it. Swipe down for the panel, up to close, sideways to switch tabs. Hold for quick actions like timers, notes, and Bank mode.</string>
-    <string name="tour3_title">Make it yours</string>
-    <string name="tour3_body">Choose how Tepi looks when nothing is happening. You can change this, the glass, and the colours later in Appearance.</string>
-    <string name="tour4_title">Fits your camera</string>
-    <string name="tour4_body">If the island doesn\'t line up with your camera, open Camera alignment and move it until it fits. On tablets and in landscape, the island sits at the top centre.</string>
-    <string name="tour5_title">Works with your laptop</string>
-    <string name="tour5_body">With Tepi for Windows, answer coding agents, copy codes, and send files between phone and laptop. Connect from Connections, Laptop.</string>
-    <string name="tour6_title">Light by design</string>
-    <string name="tour6_body">No account, no ads, no analytics. Tepi draws nothing while idle and only needs the permissions on the next screen.</string>
     <string name="update_channel">Tepi updates</string>
     <string name="otp_code">Code %1$s</string>
     <string name="otp_island">Verification codes in the island</string>
