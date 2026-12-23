@@ -347,32 +347,7 @@ class Island(
     // Theme, material, and accent into Ui
     override fun restyle() {
         val night = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
-        // Custom body colour picks its own ink
-        val tinted = prefs.tint == "custom"
-        // 0.18: white and black read alike
-        val dark = if (tinted) Color.luminance(prefs.tintColor) < 0.18f else when (prefs.theme) { "light" -> false; "auto" -> night; else -> true }
-        val material = prefs.material
-        val base = when {
-            tinted -> prefs.tintColor or 0xFF000000.toInt()
-            material == "frost" && dark -> Color.rgb(46, 46, 50)
-            material == "frost" -> Color.rgb(226, 226, 230)
-            dark -> Color.BLACK
-            else -> Color.rgb(248, 248, 250)
-        }
-        val panel = (DENSE + (100 - DENSE) * (prefs.opacity - 60) / 40f) / 100f
-        ui.restyle(dark, base, Color.WHITE, prefs.widthDp, prefs.radiusDp, Glass.worst(dark, base, material, panel))
-        // Readable even over the worst wallpaper
-        val behind = Tint.mix(base, if (dark) Color.WHITE else Color.BLACK, 1f - prefs.opacity / 100f)
-        ui.accent = when (prefs.accent) {
-            "cover" -> ui.coverAccent()?.let { Tint.readable(it, behind) } ?: ui.ink
-            "green" -> if (dark) Color.rgb(48, 209, 88) else Color.rgb(36, 138, 61)
-            "blue" -> if (dark) Color.rgb(100, 170, 255) else Color.rgb(0, 88, 208)
-            "orange" -> if (dark) Color.rgb(255, 170, 60) else Color.rgb(178, 80, 0)
-            "pink" -> if (dark) Color.rgb(255, 120, 170) else Color.rgb(196, 30, 100)
-            "custom" -> Tint.readable(prefs.accentColor, behind)
-            else -> ui.ink
-        }
-        glass.style(dark, base, material, panel)
+        Skin(prefs, night).dress(ui, glass)
         backdrop()
         shapeKey[0] = Float.NaN
         invalidate()
@@ -1218,7 +1193,7 @@ class Island(
         if (k > 0.01f) shape.addCircle(bubble.centerX(), bubble.centerY(), scr.pill.height() / 2 * k, Path.Direction.CW)
     }
 
-    // Same numbers for the path and the shader
+    // Same numbers for path and shader
     private fun build(p: Pen?, s: GlassShader?, i: Float) {
         val w = now.width()
         val nk = neck.value.coerceIn(0f, max(0f, w))
@@ -1586,7 +1561,6 @@ class Island(
         private const val ROW_DP = 32f
         private const val ROW_WIDE_DP = 480f
         private const val FOOT_DP = 48f
-        private const val DENSE = 94
         private const val PULL_DP = 140f
         private const val FLING_DP = 600f
         private const val OPEN_AT = 0.35f

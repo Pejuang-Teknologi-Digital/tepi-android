@@ -4,7 +4,6 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Bitmap
-import android.graphics.BitmapShader
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Matrix
@@ -12,21 +11,11 @@ import android.graphics.Outline
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
-import android.graphics.Shader
 import android.text.TextPaint
 import android.text.TextUtils
 import android.view.View
 import android.view.ViewOutlineProvider
 import kotlin.math.min
-
-// Fixed accents, null for the rest
-fun accentOf(name: String, dark: Boolean): Int? = when (name) {
-    "green" -> if (dark) Color.rgb(48, 209, 88) else Color.rgb(36, 138, 61)
-    "blue" -> if (dark) Color.rgb(100, 170, 255) else Color.rgb(0, 88, 208)
-    "orange" -> if (dark) Color.rgb(255, 170, 60) else Color.rgb(178, 80, 0)
-    "pink" -> if (dark) Color.rgb(255, 120, 170) else Color.rgb(196, 30, 100)
-    else -> null
-}
 
 // Tappable colour, ringed when chosen
 @SuppressLint("ViewConstructor")
@@ -82,7 +71,6 @@ class LookShot(context: Context, private val prefs: Prefs, private val kind: Str
     private val phone = resources.configuration.smallestScreenWidthDp * d
     private val big = resources.configuration.smallestScreenWidthDp >= Screen.BIG_DP
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val soft = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val words = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { textSize = min(ui.sp(12f), 18 * d); color = if (night) Color.WHITE else Color.rgb(12, 12, 14) }
     private val name = when (kind) { REST -> context.getString(R.string.shot_rest); OPEN -> context.getString(R.string.shot_open); else -> null }
     private val path = Path()
@@ -92,7 +80,6 @@ class LookShot(context: Context, private val prefs: Prefs, private val kind: Str
     private val box = RectF()
     private val r = RectF()
     private val m = Matrix()
-    private var blurOf = 0f
 
     // Soft cover, once per light or dark
     private val soaked = arrayOfNulls<Bitmap>(2)
@@ -114,41 +101,13 @@ class LookShot(context: Context, private val prefs: Prefs, private val kind: Str
 
     // Same colour rules as the island
     fun fit() {
-        val tinted = prefs.tint == "custom"
-        dark = if (tinted) Color.luminance(prefs.tintColor) < 0.18f else when (prefs.theme) { "light" -> false; "auto" -> night; else -> true }
-        val material = if (kind in MATERIALS) kind else prefs.material
-        val base = when {
-            tinted -> prefs.tintColor or 0xFF000000.toInt()
-            material == "frost" && dark -> Color.rgb(46, 46, 50)
-            material == "frost" -> Color.rgb(226, 226, 230)
-            dark -> Color.BLACK
-            else -> Color.rgb(248, 248, 250)
-        }
-        ui.restyle(dark, base, Color.WHITE, prefs.widthDp, prefs.radiusDp)
+        val skin = Skin(prefs, night, if (kind in MATERIALS) kind else prefs.material)
+        dark = skin.dark
         ui.coverArt = cover
-        val behind = Tint.mix(base, if (dark) Color.WHITE else Color.BLACK, 1f - prefs.opacity / 100f)
-        ui.accent = when (prefs.accent) {
-            "cover" -> ui.coverAccent()?.let { Tint.readable(it, behind) } ?: ui.ink
-            "custom" -> Tint.readable(prefs.accentColor, behind)
-            else -> accentOf(prefs.accent, dark) ?: ui.ink
-        }
-        glass.style(dark, base, material, dense(base))
+        skin.dress(ui, glass)
         val side = if (dark) 1 else 0
         if (kind == OPEN) glass.backdrop(cover?.takeIf { glass.thick || prefs.accent == "cover" }?.let { art -> soaked[side] ?: Glass.soften(art, dark).also { soaked[side] = it } })
         invalidate()
-    }
-
-    override fun onSizeChanged(w: Int, h: Int, oldW: Int, oldH: Int) { blurOf = 0f }
-
-    // Open panels never go below this
-    private fun dense(base: Int): Float {
-        val worst = if (dark) Color.WHITE else Color.BLACK
-        val ink = ui.faint or 0xFF000000.toInt()
-        val a = (DENSE until 100).firstOrNull {
-            val under = Tint.mix(worst, base, it / 100f)
-            Tint.contrast(Tint.mix(under, ink, Color.alpha(ui.faint) / 255f), under) >= 4.5f
-        } ?: 100
-        return (a + (100 - a) * (prefs.opacity - 60) / 40f) / 100f
     }
 
     override fun onDraw(c: Canvas) {
@@ -207,7 +166,7 @@ class LookShot(context: Context, private val prefs: Prefs, private val kind: Str
             val half = idleWidth(eyes) / 2
             box.set(cx - half, cy - PILL / 2 * d, cx + half, cy + PILL / 2 * d)
             shape { pen, i -> Contour.round(pen, box.left + i, box.top + i, box.right - i, box.bottom - i, PILL / 2 * d - i, false) }
-            body(c, box.bottom, 0f, phone, h)
+            body(c, box.bottom, 0f)
             if (eyes) for (side in -1..1 step 2) {
                 val x = cx + side * (HOLE / 2 * d + (half - HOLE / 2 * d) * 0.55f)
                 r.set(x - PILL * 0.11f * d, cy - PILL * 0.21f * d, x + PILL * 0.11f * d, cy + PILL * 0.21f * d)
@@ -233,7 +192,7 @@ class LookShot(context: Context, private val prefs: Prefs, private val kind: Str
             } else Contour.outline(pen, box.left + i, box.top + i, box.right - i, box.bottom - i, cx - neck + i, cx + neck - i, split + i, PILL / 2 * d - i, rb - i, 12 * d + i, smooth)
         }
         if (floating) { r.set(box.left, split + gap, box.right, box.bottom); glass.shadow(c, r, rb, 1f) }
-        body(c, split, 1f, phone, h)
+        body(c, split, 1f)
         song(c, box.left + 16 * d, split + gap + 16 * d, box.right - 16 * d)
         camera(c, cx, (TOP + PILL / 2) * d)
     }
@@ -247,23 +206,7 @@ class LookShot(context: Context, private val prefs: Prefs, private val kind: Str
         build(innerPen, 1.5f * d)
     }
 
-    // Glass shows what lies behind it
-    private fun body(c: Canvas, top: Float, open: Float, w: Float, h: Float) {
-        if (glass.thick) behind(c, w, h, 1f)
-        glass.draw(c, path, inner, box, top, 1f, open, open, prefs.outline || !lens)
-    }
-
-    private fun behind(c: Canvas, w: Float, h: Float, k: Float) {
-        val cell = (if (kind == "frost" || kind !in MATERIALS && prefs.material == "frost") 11 else 4) * d * k
-        if (blurOf != cell) {
-            blurOf = cell
-            val small = Bitmap.createBitmap((w / cell).toInt() + 1, (h / cell).toInt() + 1, Bitmap.Config.ARGB_8888)
-            Canvas(small).apply { scale(1 / cell, 1 / cell); back(this, w, h, k) }
-            m.setScale(cell, cell)
-            soft.shader = BitmapShader(small, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply { setLocalMatrix(m) }
-        }
-        c.drawPath(path, soft)
-    }
+    private fun body(c: Canvas, top: Float, open: Float) = glass.draw(c, path, inner, box, top, 1f, open, open, prefs.outline || !lens, 1f)
 
     // Song panel without words
     private fun song(c: Canvas, l: Float, t: Float, end: Float) {
@@ -298,11 +241,8 @@ class LookShot(context: Context, private val prefs: Prefs, private val kind: Str
     private fun sample(c: Canvas, w: Float, h: Float) {
         box.set(w / 2 - 28 * d, h / 2 - 20 * d, w / 2 + 28 * d, h / 2 + 20 * d)
         shape { pen, i -> Contour.round(pen, box.left + i, box.top + i, box.right - i, box.bottom - i, 13 * d - i, true) }
-        if (glass.thick) {
-            behind(c, w, h, 0.55f)
-            c.saveLayerAlpha(0f, 0f, w, h, 176)
-        }
-        glass.draw(c, path, inner, box, box.top, 1f, 0f, 0f, false)
+        if (glass.thick) c.saveLayerAlpha(0f, 0f, w, h, 176)
+        glass.draw(c, path, inner, box, box.top, 1f, 0f, 0f, false, 1f)
         if (glass.thick) c.restore()
     }
 
@@ -318,7 +258,6 @@ class LookShot(context: Context, private val prefs: Prefs, private val kind: Str
         const val FLOATING = "floating"
         private val MATERIALS = setOf("solid", "liquid", "frost")
         private val SHAPES = setOf("pill", "ring", "hide")
-        private const val DENSE = 86
         private const val HOLE = 20f
         private const val PILL = 30f
         private const val TOP = 6f

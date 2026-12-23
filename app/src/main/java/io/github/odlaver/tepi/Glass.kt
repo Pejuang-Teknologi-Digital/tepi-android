@@ -174,7 +174,7 @@ class Glass(private val ui: Ui, private val prefs: Prefs) {
         }
         if (!thick && !edged) return
         rim.shader?.let { m.setScale(w, h); m.postTranslate(now.left, now.top); it.setLocalMatrix(m) }
-        // Inner half of a wide stroke, once settled
+        // Inner half of the stroke, once settled
         if (liquid && rest > 0f) {
             c.save()
             c.clipPath(shape)
