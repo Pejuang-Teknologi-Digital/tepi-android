@@ -1,5 +1,6 @@
 package io.github.odlaver.tepi
 
+import android.annotation.SuppressLint
 import android.annotation.TargetApi
 import android.app.Notification
 import android.app.NotificationChannel
@@ -40,6 +41,8 @@ class LyricNote(private val context: Context, private val media: Media, private 
     }
     private val stopIntent get() = PendingIntent.getBroadcast(context, ID, Intent(STOP).setPackage(context.packageName), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 
+    // The flag exists from Android 13
+    @SuppressLint("UnspecifiedRegisterReceiverFlag")
     fun start() {
         nm.createNotificationChannel(NotificationChannel(CHANNEL, context.getString(R.string.lock_lyrics), NotificationManager.IMPORTANCE_DEFAULT).apply {
             setSound(null, null)

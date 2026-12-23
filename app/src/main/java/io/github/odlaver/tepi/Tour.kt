@@ -637,6 +637,7 @@ class TourKit(private val a: Activity, val ink: Int, val paper: Int) {
         if (Build.VERSION.SDK_INT >= 28) v.accessibilityPaneTitle = s else v.announceForAccessibility(s)
     }
 
+    @SuppressLint("WrongConstant")
     fun text(s: CharSequence, size: Float, color: Int = ink, bold: Boolean = false) = TextView(a).apply {
         text = s
         textSize = size

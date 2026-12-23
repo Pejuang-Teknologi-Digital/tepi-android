@@ -66,6 +66,11 @@ android {
     buildFeatures {
         buildConfig = true
     }
+
+    // Library leftovers nothing reads at runtime
+    packaging {
+        resources.excludes += listOf("**/*.kotlin_builtins", "META-INF/*.version", "kotlin-tooling-metadata.json")
+    }
 }
 
 kotlin {

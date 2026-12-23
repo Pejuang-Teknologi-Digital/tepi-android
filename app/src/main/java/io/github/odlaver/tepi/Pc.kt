@@ -1,5 +1,6 @@
 package io.github.odlaver.tepi
 
+import android.annotation.TargetApi
 import android.content.ComponentName
 import android.content.ContentValues
 import android.content.Context
@@ -460,6 +461,7 @@ class Pc(private val context: Context, private val vault: Vault, private val pre
     }
 
     // Into Download/Tepi, visible once whole
+    @TargetApi(29)
     private fun pullNew(k: ByteArray, m: Move, id: Int): Uri? {
         val res = context.contentResolver
         val values = ContentValues().apply {
