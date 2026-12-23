@@ -522,6 +522,9 @@ class Island(
     // Accessibility windows never see the status bar
     private val probe: Probe? = (if (trusted) probeCtx else context)?.let { c -> Probe(c, scr) { full(it) } }
 
+    // Built before overlay access was given
+    val blind get() = trusted && probe == null
+
     // Fullscreen can be detected here
     val seesBars get() = probe?.on == true || (!trusted && Build.VERSION.SDK_INT >= 30)
 
@@ -1102,9 +1105,11 @@ class Island(
         if (a < 0.01f) return
         val hole = scr.hole
         val rr = hole.width() / 2 + ui.dp(4f)
-        ui.stroke.strokeWidth = ui.dp(3f)
-        ui.stroke.color = ui.alpha(Color.BLACK, a * 0.55f)
+        // Dark track, wider for pale bars
+        ui.stroke.strokeWidth = ui.dp(5f)
+        ui.stroke.color = ui.alpha(Color.BLACK, a * 0.72f)
         c.drawCircle(hole.centerX(), hole.centerY(), rr, ui.stroke)
+        ui.stroke.strokeWidth = ui.dp(3f)
         val frac = if (level < 0) 0f else level / 100f
         ui.stroke.color = ui.alpha(when {
             charging -> Color.rgb(52, 199, 89)

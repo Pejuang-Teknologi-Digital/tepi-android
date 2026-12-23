@@ -267,7 +267,7 @@ class Listener : NotificationListenerService() {
         if (!prefs.enabled) return
         val old = island
         // Overlay access came later: bars become visible
-        if (old != null) { if (old.trusted && !old.seesBars && Settings.canDrawOverlays(this)) rehost(); return }
+        if (old != null) { if (old.blind && Settings.canDrawOverlays(this)) rehost(); return }
         val m = media ?: return
         val v = verse ?: return
         val access = Access.instance
