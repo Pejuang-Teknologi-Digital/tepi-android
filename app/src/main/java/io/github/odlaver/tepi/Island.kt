@@ -1089,6 +1089,10 @@ class Island(
         } else {
             frame(layout, gap.value, content, pages)
             val off = slide.value
+            val low = now.bottom - ui.s12
+            // Pages slide behind the tab bar
+            val pane = c.save()
+            if (pages.size > 1) c.clipRect(now.left, now.top, now.right, low - ui.tap)
             c.translate(off, 0f)
             s.drawPanel(c, content, a)
             c.translate(-off, 0f)
@@ -1100,8 +1104,8 @@ class Island(
                 it.drawPanel(c, box, a)
                 c.translate(-by, 0f)
             }
+            c.restoreToCount(pane)
             if (pages.size > 1) {
-                val low = now.bottom - ui.s12
                 barBox.set(layout.left + ui.s8, low - ui.tap, layout.right - ui.s8, low)
                 if (drag == Drag.Page) bar.draw(c, pages, barBox, s, beside ?: s, abs(off) / layout.width(), a)
                 else bar.draw(c, pages, barBox, tabFrom ?: s, s, turnK.value, a)
