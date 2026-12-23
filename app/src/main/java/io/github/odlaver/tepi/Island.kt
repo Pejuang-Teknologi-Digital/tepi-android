@@ -174,6 +174,7 @@ class Island(
     private val extras = arrayOf(bubbleK, contentA, lid, press, slide, turnK)
     private val shapeKey = FloatArray(shaped.size + 1) { Float.NaN }
     private val goal = Aim()
+    private var rowWide = 0f
     private val from = Aim()
     private val to = Aim()
     private val low = Aim()
@@ -738,6 +739,7 @@ class Island(
         val past = shownKind
         aim(kind, primary, opened != null, goal)
         if (kind == Kind.Panel) layout.set(goal.box)
+        else if (kind == Kind.Compact && goal.box.height() > scr.pill.height() + 1f) rowWide = goal.box.width()
 
         // Growing or shrinking decides the feel
         val open = goal.box.width() * goal.box.height() >= (r.target - l.target) * (b.target - t.target) - 1f
@@ -1079,11 +1081,13 @@ class Island(
         // Content settles in from slightly small
         if (!minimal) { val sc = 0.94f + 0.06f * a; c.scale(sc, sc, now.centerX(), now.top) }
         if (k == Kind.Compact) {
-            zones(now, min(neck.value, now.width()), zoneL, zoneR)
+            wings()
             s.drawCompact(c, zoneL, zoneR, a)
             if (now.bottom > scr.pill.bottom + 1f) {
                 val rowA = ((now.bottom - scr.statusBottom) / ui.dp(ROW_DP)).coerceIn(0f, 1f) * a
                 box.set(now.left, scr.statusBottom, now.right, now.bottom)
+                // Final width, revealed as the row grows
+                if (rowWide > box.width()) box.inset((box.width() - rowWide) / 2, 0f)
                 if (rowA > 0.02f) s.drawRow(c, box, rowA)
             }
         } else {
@@ -1192,6 +1196,16 @@ class Island(
         }
     }
 
+    // Final wings ride the growing edges
+    private fun wings() {
+        val w = min(neck.value, now.width())
+        if (kind != Kind.Compact || goal.neck <= w) { zones(now, w, zoneL, zoneR); return }
+        zones(goal.box, goal.neck, zoneL, zoneR)
+        val d = neckLeft(now, w) - neckLeft(goal.box, goal.neck)
+        if (zoneL.left < scr.hole.right) zoneL.offset(d, 0f)
+        if (zoneR.right > scr.hole.left) zoneR.offset(d + w - goal.neck, 0f)
+    }
+
     // Still shapes reuse the last path
     private fun reshape(k: Float) {
         var same = shapeKey[shaped.size] == k
@@ -1283,7 +1297,7 @@ class Island(
         lastTouch = SystemClock.uptimeMillis()
         when (e.actionMasked) {
             MotionEvent.ACTION_OUTSIDE -> {
-                if (opened != null) { collapse(); onStep?.invoke(Step.Close) }
+                if (opened != null) collapse()
                 return false
             }
             MotionEvent.ACTION_DOWN -> {

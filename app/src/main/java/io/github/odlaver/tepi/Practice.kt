@@ -18,13 +18,11 @@ import android.transition.Fade
 import android.transition.TransitionManager
 import android.transition.TransitionSet
 import android.view.Gravity
-import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowInsetsController
 import android.widget.LinearLayout
 import android.widget.ScrollView
-import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 
@@ -64,7 +62,6 @@ class Practice : Activity() {
     private var mask = 0
     private var host: Island? = null
     private var since = 0L
-    private var touched = 0L
     private var state = ""
     private var taught = ""
     private var asked = ""
@@ -181,7 +178,7 @@ class Practice : Activity() {
         if (isl === host) return
         host?.onStep = null
         host = isl
-        isl?.onStep = { heard(it) }
+        isl?.onStep = { got(it) }
         // A hidden island shows its pill now
         isl?.prefsChanged()
     }
@@ -189,18 +186,6 @@ class Practice : Activity() {
     private fun read() = "${snag(this, waited())?.title} ${Access.instance != null} $mask"
 
     private fun waited() = SystemClock.elapsedRealtime() - since
-
-    override fun dispatchTouchEvent(e: MotionEvent): Boolean {
-        if (e.actionMasked == MotionEvent.ACTION_DOWN) touched = SystemClock.uptimeMillis()
-        return super.dispatchTouchEvent(e)
-    }
-
-    // Touching this page shuts the island too
-    private fun heard(s: Step) {
-        if (s != Step.Close) { got(s); return }
-        val now = SystemClock.uptimeMillis()
-        words.postDelayed({ if (host != null && abs(touched - now) > 150) got(s) }, 160)
-    }
 
     // Out of order counts just the same
     private fun got(s: Step) {
