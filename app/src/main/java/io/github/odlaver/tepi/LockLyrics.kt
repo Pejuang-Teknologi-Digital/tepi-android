@@ -7,7 +7,6 @@ import android.content.ComponentName
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.Paint
 import android.graphics.PixelFormat
 import android.graphics.RectF
 import android.os.Build
@@ -36,6 +35,7 @@ class LockLyrics(
     // Camera, call, or an open island panel
     private val busy: () -> Boolean,
     private val charging: () -> Boolean,
+    private val crowd: Crowd,
     private val moved: () -> Unit,
 ) : View(access), Verse.Reader {
     private val wm = access.getSystemService(WindowManager::class.java)
@@ -60,6 +60,11 @@ class LockLyrics(
     // Old lines fade before new ones
     private var stale = true
     private var toned = false
+
+    // Room left below the notifications
+    private var roomy = true
+    private var shifting = false
+    private var lead = 0f
     private var freshAt = 0L
     private var song: String? = null
 
@@ -96,6 +101,7 @@ class LockLyrics(
 
     fun start() {
         access.over = { pkg, cls -> over(pkg, cls) }
+        place()
         latch.start()
         verse.add(this)
         verse.pace()
@@ -116,7 +122,18 @@ class LockLyrics(
 
     // Size, place, or colour settings changed
     fun restyle() {
-        if (attached) { place(); tone() }
+        place()
+        if (attached) tone()
+        update()
+    }
+
+    // Cards came or went: fade, then move
+    fun crowded() {
+        if (attached && glow.value > 0f) {
+            val next = RectF()
+            roomy = aim(next)
+            shifting = next != aimed
+        } else place()
         update()
     }
 
@@ -172,7 +189,9 @@ class LockLyrics(
         val seen = latch.lit && latch.locked
         // From dark on, or Maps goes unnoticed
         access.hear((latch.locked || !latch.lit) && prefs.lyricsActive && prefs.music)
-        val now = wants && !covered && !busy()
+        // Turned or resized while away
+        if (!attached && seen) place()
+        val now = wants && !covered && !busy() && roomy
         val on = now && seen
         if (now != alive || on != up) {
             alive = now
@@ -185,7 +204,7 @@ class LockLyrics(
         if (on) { main.removeCallbacks(leave); if (!attached && !enter()) return }
         if (!attached) return
         visibility = VISIBLE
-        val show = on && !resting && !stale && toned && sheet.ready
+        val show = on && !resting && !stale && !shifting && toned && sheet.ready
         if (show && glow.target == 0f && !prefs.calm) { lift.snap(RISE_DP * d); lift.to(0f, IN_MS) }
         glow.to(if (show) 1f else 0f, if (show) IN_MS else if (resting || !latch.locked) QUICK_MS else OUT_MS)
         if (prefs.calm) { glow.snap(glow.target); lift.snap(0f) }
@@ -208,7 +227,7 @@ class LockLyrics(
         place()
         try { wm.addView(this, lp) } catch (_: Exception) { return false }
         attached = true
-        if (stale) swap()
+        if (stale) swap() else place()
         tone()
         return true
     }
@@ -221,7 +240,6 @@ class LockLyrics(
         attached = false
         keepScreenOn = false
         try { wm.removeView(this) } catch (_: Exception) { }
-        veil = null
     }
 
     override fun reading() = up
@@ -283,25 +301,41 @@ class LockLyrics(
 
     override fun onConfigurationChanged(c: android.content.res.Configuration?) {
         super.onConfigurationChanged(c)
-        if (attached) { place(); update() }
+        place()
+        update()
     }
 
     private var shiftX = 0f
     private var shiftY = 0f
+    private var roof = 0f
+    private val aimed = RectF()
 
-    private fun place() {
+    // Block between the cards and the sensor
+    private fun aim(out: RectF): Boolean {
         @Suppress("DEPRECATION")
         display.getRealMetrics(real)
         val w = real.widthPixels.toFloat()
         val h = real.heightPixels.toFloat()
         val big = resources.configuration.smallestScreenWidthDp >= Screen.BIG_DP
-        val wide = w > h
         val side = if (Build.VERSION.SDK_INT >= 29) display.cutout?.safeInsetLeft?.toFloat() ?: 0f else 0f
+        // Sideways, cards take the other half
+        roof = if (w > h) 0f else crowd.floor(h, d)
+        spot(w, h, big, d, side, prefs.lockY(w > h), { sheet.height(it) }, out, roof)
+        return out.height() >= min(sheet.least, sheet.height(h))
+    }
+
+    private fun place() {
+        val big = resources.configuration.smallestScreenWidthDp >= Screen.BIG_DP
         sheet.still = prefs.calm
-        sheet.style(size(prefs, big), if (big) 18f else 14f, if (big || wide) 2 else 3, prefs.lockAlign == "center", ink, true)
-        spot(w, h, big, d, side, prefs.lockY(wide), { sheet.height(it) }, block)
-        block.offset(shiftX, -shiftY)
+        sheet.style(size(prefs, big), if (big) 18f else 14f, if (big || real.widthPixels > real.heightPixels) 2 else 3, prefs.lockAlign == "center", ink, true)
+        roomy = aim(block)
+        aimed.set(block)
+        shifting = false
+        val w = real.widthPixels.toFloat()
+        val h = real.heightPixels.toFloat()
+        block.offset(shiftX, max(-shiftY, min(0f, roof - block.top)))
         sheet.width(block.width())
+        lead = sheet.lead(block.height())
         around(block, w, h, d, all)
         lp.x = all.left.toInt()
         lp.y = all.top.toInt()
@@ -309,8 +343,8 @@ class LockLyrics(
         lp.height = all.height().toInt()
         block.offset(-all.left, -all.top)
         all.offsetTo(0f, 0f)
-        veil = shroud(all.width(), all.height(), d, wide)
-        if (attached) try { wm.updateViewLayout(this, lp) } catch (_: Exception) { }
+        if (!attached) return
+        try { wm.updateViewLayout(this, lp) } catch (_: Exception) { }
         invalidate()
     }
 
@@ -318,9 +352,6 @@ class LockLyrics(
     private var artFor: Bitmap? = null
     private var ink = Color.WHITE
     private var toneAt = 0
-    private var veil: Bitmap? = null
-    private val veilPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG)
-    private var depth = 0.34f
 
     private fun tone() {
         val art = media.track?.art
@@ -333,8 +364,7 @@ class LockLyrics(
             main.post {
                 if (token != toneAt) return@post
                 ink = t.ink
-                veilPaint.color = t.veil
-                depth = t.depth
+                sheet.shade(t.veil, t.depth)
                 toned = true
                 if (attached) place()
                 update()
@@ -369,7 +399,7 @@ class LockLyrics(
         if (moving) { Choreographer.getInstance().postFrameCallback(frame); return }
         ticking = false
         if (glow.value > 0f) return
-        if (stale) { swap(); update() }
+        if (stale || shifting) { if (stale) swap() else place(); update() }
         // Wait briefly for the next song
         else if (!up) { main.removeCallbacks(leave); main.postDelayed(leave, if (latch.locked && !covered) GRACE_MS else 0L) }
     }
@@ -377,47 +407,60 @@ class LockLyrics(
     override fun onDraw(c: Canvas) {
         val a = glow.value
         if (a <= 0.01f) return
-        veil?.let { veilPaint.alpha = (255 * depth * a).toInt(); c.drawBitmap(it, null, all, veilPaint) }
         c.translate(0f, lift.value)
-        sheet.draw(c, block, a)
+        sheet.draw(c, block, a, lead)
     }
 
-    // Ink and veil for this wallpaper
+    // Ink and shade for this wallpaper
     class Tone(val ink: Int, val veil: Int, val depth: Float) {
         companion object {
             fun of(context: android.content.Context, art: Bitmap?): Tone {
                 val hsv = art?.let { Tint.vivid(it) }
+                val wall = Wall.of(context)
+                // Dark ink where the clock is dark
+                if (wall.pale) {
+                    val veil = if (hsv == null) Color.WHITE else Color.HSVToColor(floatArrayOf(hsv[0], min(hsv[1], 0.03f), 1f))
+                    val hue = if (hsv == null) Color.BLACK else Color.HSVToColor(floatArrayOf(hsv[0], min(hsv[1], 0.8f), 0.4f))
+                    val ink = Tint.mix(NIGHT, hue, 0.4f)
+                    return Tone(ink, veil, depth(ink, veil, wall.low))
+                }
                 val veil = if (hsv == null) Color.BLACK else Color.HSVToColor(floatArrayOf(hsv[0], min(hsv[1], 0.5f), 0.14f))
                 val ink = if (hsv == null) Color.WHITE else {
                     val hue = Color.HSVToColor(floatArrayOf(hsv[0], min(hsv[1], 0.75f), max(hsv[2], 0.85f)))
                     Tint.readable(Tint.mix(Color.WHITE, hue, 0.2f), veil, 4.5f)
                 }
-                return Tone(ink, veil, depth(ink, veil, wall(context)))
+                return Tone(ink, veil, depth(ink, veil, wall.high))
             }
 
-            // Veil for 4.5:1 over the brightest colour
+            // Shade for 4.5:1 at the worst spot
             fun depth(ink: Int, veil: Int, wall: Float): Float {
-                val most = level((Color.luminance(ink) + 0.05f) / 4.5f - 0.05f)
-                val dark = level(Color.luminance(veil))
-                if (wall <= most) return 0.34f
-                return ((wall - most) / (wall - dark)).coerceIn(0.34f, 0.75f)
+                val l = Color.luminance(ink)
+                val far = level(Color.luminance(veil))
+                val need = level(if (l > 0.3f) (l + 0.05f) / 4.5f - 0.05f else (l + 0.05f) * 4.5f - 0.05f)
+                if (l > 0.3f && wall <= need) return 0.34f
+                if (l <= 0.3f && wall >= need) return 0.2f
+                return ((wall - need) / (wall - far)).coerceIn(0.34f, 0.75f)
             }
 
             // Linear light to screen value
-            private fun level(l: Float) = if (l <= 0.0031f) l * 12.92f else 1.055f * l.pow(1 / 2.4f) - 0.055f
+            fun level(l: Float) = if (l <= 0.0031f) l * 12.92f else 1.055f * l.pow(1 / 2.4f) - 0.055f
+        }
+    }
 
-            // Unknown wallpapers count as bright
-            private fun wall(context: android.content.Context): Float {
-                if (Build.VERSION.SDK_INT < 27) return 1f
+    // Darkest and brightest wallpaper colours
+    private class Wall(val low: Float, val high: Float, val pale: Boolean) {
+        companion object {
+            fun of(context: android.content.Context): Wall {
+                // Unknown wallpapers count as bright
+                val unknown = Wall(0f, 1f, false)
+                if (Build.VERSION.SDK_INT < 27) return unknown
                 val w = try {
                     val m = WallpaperManager.getInstance(context)
                     m.getWallpaperColors(WallpaperManager.FLAG_LOCK) ?: m.getWallpaperColors(WallpaperManager.FLAG_SYSTEM)
-                } catch (_: Exception) { null } ?: return 1f
-                if (Build.VERSION.SDK_INT >= 31 && w.colorHints and android.app.WallpaperColors.HINT_SUPPORTS_DARK_TEXT != 0) return 1f
-                var top = w.primaryColor.luminance()
-                w.secondaryColor?.let { top = max(top, it.luminance()) }
-                w.tertiaryColor?.let { top = max(top, it.luminance()) }
-                return level(top)
+                } catch (_: Exception) { null } ?: return unknown
+                val all = listOfNotNull(w.primaryColor, w.secondaryColor, w.tertiaryColor).map { Tone.level(it.luminance()) }
+                val hint = Build.VERSION.SDK_INT >= 31 && w.colorHints and android.app.WallpaperColors.HINT_SUPPORTS_DARK_TEXT != 0
+                return Wall(all.min(), all.max(), hint || all.min() > 0.72f)
             }
         }
     }
@@ -435,6 +478,7 @@ class LockLyrics(
         private const val QUICK_MS = 120L
         private const val RISE_DP = 12f
         private const val VEIL_DP = 52f
+        private val NIGHT = Color.rgb(18, 19, 24)
         private const val WIDEST_DP = 640f
         private val SMALL = floatArrayOf(20f, 24f, 30f)
         private val LARGE = floatArrayOf(26f, 32f, 40f)
@@ -442,42 +486,23 @@ class LockLyrics(
         fun size(p: Prefs, big: Boolean) = (if (big) LARGE else SMALL)[p.lockSize]
 
         // Under the clock, above the fingerprint sensor
-        fun spot(w: Float, h: Float, big: Boolean, d: Float, inset: Float, y: Int, tall: (Float) -> Float, out: RectF) {
+        fun spot(w: Float, h: Float, big: Boolean, d: Float, inset: Float, y: Int, tall: (Float) -> Float, out: RectF, roof: Float = 0f) {
             val wide = w > h
             val side = (if (big) 44f else 28f) * d
             val bw = min(if (wide) w * 0.44f - inset else w - side * 2, WIDEST_DP * d)
             val left = if (wide) inset + side else (w - bw) / 2
             val bh = tall(h * if (big) 0.34f else 0.30f)
-            val high = h * (if (wide && !big) 0.48f else 0.30f) + bh
-            val low = h * if (wide) (if (big) 0.82f else 0.86f) else if (big) 0.76f else 0.74f
-            val base = high + (max(high, low) - high) * y / 100f
-            out.set(left, base - bh, left + bw, base)
+            val high = max(h * (if (wide && !big) 0.48f else 0.30f), roof) + bh
+            val low = h * if (wide) (if (big) 0.82f else 0.86f) else if (big) 0.76f else if (roof > 0f && Oem.family == Oem.Family.Xiaomi) 0.80f else 0.74f
+            // Too little room: shorter, not over cards
+            val base = if (roof > 0f && high > low) low else high + (max(high, low) - high) * y / 100f
+            out.set(left, max(base - bh, min(roof, base)), left + bw, base)
         }
 
-        // Veil reaches past the text block
+        // Shades reach past the text block
         fun around(block: RectF, w: Float, h: Float, d: Float, out: RectF) {
             val far = VEIL_DP * d
             out.set(0f, max(0f, block.top - far), if (w > h) min(w, block.right + far * 1.5f) else w, min(h, block.bottom + far))
         }
-
-        // Soft-edged veil as a tiny alpha mask
-        fun shroud(w: Float, h: Float, d: Float, side: Boolean): Bitmap {
-            val soft = VEIL_DP * d
-            val nx = if (side) MASK else 1
-            val px = IntArray(nx * MASK)
-            for (y in 0 until MASK) {
-                val at = (y + 0.5f) / MASK * h
-                val v = ease(at / soft) * ease((h - at) / soft)
-                for (x in 0 until nx) {
-                    val to = if (side) ease((w - (x + 0.5f) / nx * w) / (soft * 2)) else 1f
-                    px[y * nx + x] = (v * to * 255).toInt() shl 24
-                }
-            }
-            val made = Bitmap.createBitmap(px, nx, MASK, Bitmap.Config.ARGB_8888)
-            return made.extractAlpha().also { made.recycle() }
-        }
-
-        private fun ease(x: Float): Float { val k = x.coerceIn(0f, 1f); return k * k * (3 - 2 * k) }
-        private const val MASK = 48
     }
 }

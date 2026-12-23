@@ -22,11 +22,9 @@ class LockPreview(page: Activity, private val prefs: Prefs, private val art: Bit
     private val big = resources.configuration.smallestScreenWidthDp >= Screen.BIG_DP
     private val sheet = LyricSheet(page).apply { still = true }
     private val block = RectF()
-    private val all = RectF()
-    private var veil: Bitmap? = null
-    private val veilPaint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG)
     private val clock = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; textAlign = Paint.Align.CENTER; typeface = Typeface.DEFAULT }
     private val time = Words.time(System.currentTimeMillis())
+    private var wall = WALL
     private val w: Float
     private val h: Float
 
@@ -49,13 +47,14 @@ class LockPreview(page: Activity, private val prefs: Prefs, private val art: Bit
     // Reads every setting again
     fun fit() {
         val tone = LockLyrics.Tone.of(context, if (prefs.lockCover) art else null)
-        veilPaint.color = tone.veil
-        veilPaint.alpha = (255 * tone.depth).toInt()
+        sheet.shade(tone.veil, tone.depth)
+        // Dark ink belongs to pale wallpapers
+        val pale = Color.luminance(tone.ink) < 0.3f
+        wall = if (pale) PALE else WALL
+        clock.color = if (pale) tone.ink else Color.WHITE
         sheet.style(LockLyrics.size(prefs, big), if (big) 18f else 14f, if (big || w > h) 2 else 3, prefs.lockAlign == "center", tone.ink, true)
         LockLyrics.spot(w, h, big, d, 0f, prefs.lockY(w > h), { sheet.height(it) }, block)
         sheet.width(block.width())
-        LockLyrics.around(block, w, h, d, all)
-        veil = LockLyrics.shroud(all.width(), all.height(), d, w > h)
         invalidate()
     }
 
@@ -67,10 +66,9 @@ class LockPreview(page: Activity, private val prefs: Prefs, private val art: Bit
 
     override fun onDraw(c: Canvas) {
         c.scale(width / w, width / w)
-        c.drawColor(WALL)
+        c.drawColor(wall)
         clock.textSize = max(56f * d, h * 0.085f)
         c.drawText(time, w / 2, h * 0.2f, clock)
-        veil?.let { c.drawBitmap(it, null, all, veilPaint) }
         sheet.draw(c, block, 1f)
     }
 
@@ -79,5 +77,6 @@ class LockPreview(page: Activity, private val prefs: Prefs, private val art: Bit
 
         // Mid grey: neither light nor dark wallpaper
         val WALL = Color.rgb(98, 98, 104)
+        val PALE = Color.rgb(226, 226, 230)
     }
 }

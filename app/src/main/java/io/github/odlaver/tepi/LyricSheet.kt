@@ -18,6 +18,7 @@ import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.sqrt
 
 // Previous, current, and following lines
 class LyricSheet(context: Context) {
@@ -26,7 +27,7 @@ class LyricSheet(context: Context) {
     private val scale = density * min(context.resources.configuration.fontScale, MAX_FONT)
 
     // Rows cut once, off main thread
-    private class Cell(val rows: Array<String>, val x: FloatArray, val base: FloatArray, val top: FloatArray, val y: Float, val height: Float)
+    private class Cell(val rows: Array<String>, val x: FloatArray, val w: FloatArray, val base: FloatArray, val top: FloatArray, val y: Float, val height: Float)
 
     private val paint = TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
         typeface = if (Build.VERSION.SDK_INT >= 28) Typeface.create(Typeface.DEFAULT, 600, false) else Typeface.DEFAULT
@@ -47,6 +48,9 @@ class LyricSheet(context: Context) {
     private val dot = Spring(0f, 0.01f, 900f, 60f)
     private val dim = Spring(1f, 0.004f, 120f, 22f)
 
+    // Shade for text over a wallpaper
+    private var cloud: Cloud? = null
+
     // Layouts are ready to draw
     var onReady: () -> Unit = {}
     val ready get() = cells.isNotEmpty()
@@ -59,7 +63,8 @@ class LyricSheet(context: Context) {
         val g = gapDp * density
         paint.color = color
         dots.color = color
-        if (shadow) paint.setShadowLayer(10f * density, 0f, 0f, Color.argb(102, 0, 0, 0)) else paint.clearShadowLayer()
+        val pale = Color.luminance(color) < 0.3f
+        if (shadow) paint.setShadowLayer(10f * density, 0f, 0f, if (pale) Color.argb(128, 255, 255, 255) else Color.argb(102, 0, 0, 0)) else paint.clearShadowLayer()
         if (size == paint.textSize && g == gap && rows == maxRows && centered == center) return
         paint.textSize = size
         gap = g
@@ -67,6 +72,11 @@ class LyricSheet(context: Context) {
         center = centered
         rowH = (paint.fontMetrics.descent - paint.fontMetrics.ascent) * SPACING
         build()
+    }
+
+    fun shade(color: Int, strength: Float) {
+        val c = cloud ?: Cloud(density).also { cloud = it }
+        c.tint(color, strength)
     }
 
     fun width(px: Float) {
@@ -110,7 +120,7 @@ class LyricSheet(context: Context) {
     }
 
     private fun cut(text: String, p: TextPaint, w: Int, rows: Int, mid: Boolean, y: Float, empty: Float): Cell {
-        if (text.isBlank()) return Cell(emptyArray(), FloatArray(0), FloatArray(0), FloatArray(0), y, empty)
+        if (text.isBlank()) return Cell(emptyArray(), FloatArray(0), FloatArray(0), FloatArray(0), FloatArray(0), y, empty)
         val sl = StaticLayout.Builder.obtain(text, 0, text.length, p, w)
             .setAlignment(if (mid) Layout.Alignment.ALIGN_CENTER else Layout.Alignment.ALIGN_NORMAL)
             .setLineSpacing(0f, SPACING).setIncludePad(false)
@@ -122,7 +132,10 @@ class LyricSheet(context: Context) {
             val lost = sl.getEllipsisCount(r)
             if (lost > 0) text.substring(from, from + sl.getEllipsisStart(r)).trimEnd() + "\u2026" else text.substring(from, sl.getLineVisibleEnd(r))
         }
-        return Cell(parts, FloatArray(n) { sl.getLineLeft(it) }, FloatArray(n) { sl.getLineBaseline(it).toFloat() }, FloatArray(n) { sl.getLineTop(it).toFloat() }, y, sl.height.toFloat())
+        return Cell(
+            parts, FloatArray(n) { sl.getLineLeft(it) }, FloatArray(n) { p.measureText(parts[it]) },
+            FloatArray(n) { sl.getLineBaseline(it).toFloat() }, FloatArray(n) { sl.getLineTop(it).toFloat() }, y, sl.height.toFloat(),
+        )
     }
 
     // First line waits one slot below
@@ -152,11 +165,26 @@ class LyricSheet(context: Context) {
     // Passed line, current, and next two
     fun height(limit: Float) = min(limit, (rowH + gap) * 4 + rowH * 2)
 
-    fun draw(c: Canvas, box: RectF, a: Float) {
+    // Two rows of the current line
+    val least get() = rowH * 3.05f
+
+    // Low boxes skip the passed line
+    fun lead(h: Float) = if (h < (rowH + gap) * 3 + rowH) rowH * 0.65f else rowH + gap
+
+    fun draw(c: Canvas, box: RectF, a: Float, lead: Float = rowH + gap) {
+        if (cells.isEmpty() || a <= 0.01f) return
+        cloud?.let {
+            it.start(box)
+            paint(c, box, a, lead, it)
+            it.draw(c, a)
+        }
+        paint(c, box, a, lead, null)
+    }
+
+    private fun paint(c: Canvas, box: RectF, a: Float, lead: Float, under: Cloud?) {
         val n = cells.size
-        if (n == 0 || a <= 0.01f) return
         val at = place()
-        val top0 = box.top + rowH + gap - scroll.value
+        val top0 = box.top + lead - scroll.value
         for (i in max(0, floor(at).toInt() - 1)..min(n - 1, ceil(at).toInt() + 2)) {
             val cell = cells[i]
             var s = strength(i - at)
@@ -164,24 +192,29 @@ class LyricSheet(context: Context) {
             if (s <= 0.01f) continue
             val top = top0 + cell.y
             // After the last line nothing is coming
-            if (cell.rows.isEmpty()) { if (i < n - 1) gapDots(c, box, top, s * a); continue }
+            if (cell.rows.isEmpty()) { if (i < n - 1) gapDots(c, box, top, s * a, under); continue }
+            // Half a line reads as a mistake
+            val whole = mix(1f, ((box.bottom - top - cell.height) * 2 / rowH + 1f).coerceIn(0f, 1f), i - at)
             for (r in cell.rows.indices) {
                 val y = top + cell.top[r]
                 // Rows fade by position, no mask
-                val k = s * ((y - box.top) / rowH + 0.35f).coerceIn(0f, 1f) * ((box.bottom - y - rowH) / rowH + 0.6f).coerceIn(0f, 1f)
+                val k = s * whole * ((y - box.top) / rowH + 0.35f).coerceIn(0f, 1f) * ((box.bottom - y - rowH) / rowH + 0.6f).coerceIn(0f, 1f)
                 if (k <= 0.01f) continue
+                val x = box.left + cell.x[r]
+                if (under != null) { under.row(x, x + cell.w[r], y, y + rowH, sqrt(k)); continue }
                 val base = paint.alpha
                 paint.alpha = (base * k * a).toInt()
-                c.drawText(cell.rows[r], box.left + cell.x[r], top + cell.base[r], paint)
+                c.drawText(cell.rows[r], x, top + cell.base[r], paint)
                 paint.alpha = base
             }
         }
     }
 
-    private fun gapDots(c: Canvas, box: RectF, top: Float, a: Float) {
+    private fun gapDots(c: Canvas, box: RectF, top: Float, a: Float, under: Cloud?) {
         val r = rowH * 0.13f
         val step = r * 3.6f
         val x0 = if (center) box.left + width / 2f - step else box.left + r
+        if (under != null) { under.row(x0 - r, x0 + step * 2 + r, top, top + rowH, sqrt(a)); return }
         val base = dots.alpha
         for (i in 0..2) {
             val lit = (dot.value - i + 1f).coerceIn(0f, 1f)

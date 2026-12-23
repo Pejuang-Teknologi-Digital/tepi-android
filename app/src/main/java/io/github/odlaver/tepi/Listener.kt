@@ -56,6 +56,7 @@ class Listener : NotificationListenerService() {
         private set
     private var media: Media? = null
     private var lock: LockLyrics? = null
+    private val crowd = Crowd({ live.secret(it) }) { lock?.crowded() }
     private var note: LyricNote? = null
     private lateinit var prefs: Prefs
     private lateinit var lyrics: Lyrics
@@ -201,8 +202,13 @@ class Listener : NotificationListenerService() {
     }
 
     private fun reread() {
-        try { activeNotifications?.forEach { if (it.packageName != packageName && AppFilter.allowed(prefs, it.packageName)) live.posted(it) } } catch (_: Exception) { }
+        val all = try { activeNotifications } catch (_: Exception) { null } ?: return
+        val ranks = currentRanking
+        crowd.fill(all) { key -> rank(ranks, key) }
+        for (sbn in all) if (sbn.packageName != packageName && AppFilter.allowed(prefs, sbn.packageName)) live.posted(sbn)
     }
+
+    private fun rank(all: RankingMap?, key: String) = all?.let { m -> Ranking().takeIf { m.getRanking(key, it) } }
 
     // An app or activity was toggled
     fun recount() {
@@ -223,6 +229,7 @@ class Listener : NotificationListenerService() {
         watch.stop()
         agenda.stop()
         pc.stop()
+        crowd.clear()
         live.clear()
     }
 
@@ -302,7 +309,7 @@ class Listener : NotificationListenerService() {
         if (m == null || v == null) return
         if (over && lock == null) {
             val display = getSystemService(DisplayManager::class.java).getDisplay(Display.DEFAULT_DISPLAY) ?: return
-            val made = LockLyrics(access, display, m, prefs, v, busy = { watch.filming || calling() || island?.panelUp == true }, charging = { plugged }) { recall() }
+            val made = LockLyrics(access, display, m, prefs, v, busy = { watch.filming || calling() || island?.panelUp == true }, charging = { plugged }, crowd = crowd) { recall() }
             // The island asks for it while starting
             lock = made
             made.start()
@@ -511,6 +518,7 @@ class Listener : NotificationListenerService() {
     }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification) {
+        crowd.drop(sbn.key)
         live.removed(sbn.key)
         island?.messages?.gone(sbn.key)
         if (forwarded.remove(sbn.key)) pc.removed(sbn.key)
@@ -721,8 +729,11 @@ class Listener : NotificationListenerService() {
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification, rankingMap: RankingMap?) {
+        if (!prefs.enabled) return
+        val rank = rank(rankingMap, sbn.key)
+        crowd.put(sbn, rank)
         // Our own reminders and lyrics
-        if (sbn.packageName == packageName || !prefs.enabled) return
+        if (sbn.packageName == packageName) return
         AppFilter.saw(prefs, sbn.packageName)
         val allowed = AppFilter.allowed(prefs, sbn.packageName)
         val code = otpFrom(sbn, allowed)
@@ -739,7 +750,6 @@ class Listener : NotificationListenerService() {
         // The code card already covers this message
         if (code != null && prefs.bool("otp.island", true) && prefs.notifContent && !locked) return
         if (n.flags and Notification.FLAG_GROUP_SUMMARY != 0) return
-        val rank = rankingMap?.let { m -> Ranking().takeIf { m.getRanking(sbn.key, it) } }
         if (rank != null && rank.importance < NotificationManager.IMPORTANCE_DEFAULT) return
         // Our own reply echoed back
         if (mine(n)) return
