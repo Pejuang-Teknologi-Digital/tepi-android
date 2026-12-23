@@ -13,8 +13,8 @@ android {
         applicationId = "io.github.odlaver.tepi"
         minSdk = 26
         targetSdk = 36
-        versionCode = 29
-        versionName = "2.6.0.2"
+        versionCode = 30
+        versionName = "2.6.1"
     }
 
     // Only the languages Tepi speaks

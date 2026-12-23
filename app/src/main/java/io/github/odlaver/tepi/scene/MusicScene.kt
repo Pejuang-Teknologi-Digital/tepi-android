@@ -99,8 +99,9 @@ class MusicScene(host: Host, private val media: Media, private val prefs: Prefs,
 
     override fun seen(on: Boolean) {
         shown = on
-        if (on) { catchUp(); stir() } else { sheet = null; pulling = false }
+        // Clock first, or a stale line flashes
         verse.pace()
+        if (on) { catchUp(); stir() } else { sheet = null; pulling = false }
     }
 
     override fun touched() = stir()

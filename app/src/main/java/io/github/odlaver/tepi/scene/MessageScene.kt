@@ -47,6 +47,9 @@ class MessageScene(host: Host) : Scene(host) {
     private var shown = false
     private var replying = false
 
+    // Read elsewhere while on screen
+    private var left: String? = null
+
     // Quiet message opened by the user
     private var held = false
     private val stay = Stay { active?.let { end(it) } }
@@ -63,6 +66,7 @@ class MessageScene(host: Host) : Scene(host) {
     private var moreText = ""
 
     fun show(m: Message) {
+        if (left == m.key) left = null
         // Same chat: the newer one stays
         queue.removeAll { it.key == m.key || (it.app == m.app && it.title == m.title) }
         queue.add(0, m)
@@ -71,10 +75,14 @@ class MessageScene(host: Host) : Scene(host) {
     }
 
     // Read elsewhere: waiting ones leave
-    fun gone(key: String) { if (queue.removeAll { it.key == key && !(shown && it === active) }) host.refresh() }
+    fun gone(key: String) {
+        if (shown && active?.key == key) left = key
+        else if (queue.removeAll { it.key == key }) host.refresh()
+    }
 
     // Newest first, timed from its turn
     private fun lead(): Message? {
+        if (!shown) left?.let { k -> left = null; queue.removeAll { it.key == k } }
         while (queue.isNotEmpty() && queue[0].stale()) queue.removeAt(0)
         val m = queue.firstOrNull()
         if (m !== active) {
