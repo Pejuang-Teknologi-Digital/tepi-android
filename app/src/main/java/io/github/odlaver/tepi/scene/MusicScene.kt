@@ -104,10 +104,15 @@ class MusicScene(host: Host, private val media: Media, private val prefs: Prefs,
         if (on) { catchUp(); stir() } else { sheet = null; pulling = false }
     }
 
+    override fun sized() {
+        verse.pace()
+        if (!small) { catchUp(); stir() }
+    }
+
     override fun touched() = stir()
 
     // Lyrics
-    override fun reading() = shown && prefs.lyricsActive && !aside()
+    override fun reading() = shown && !small && prefs.lyricsActive && !aside()
 
     override fun song(s: SongLyrics?) {
         catchUp()
@@ -193,7 +198,7 @@ class MusicScene(host: Host, private val media: Media, private val prefs: Prefs,
     }
 
     override fun pace(panel: Boolean) = when {
-        !media.playing -> Pace.Still
+        !media.playing || small -> Pace.Still
         panel -> Pace.Second
         prefs.musicBars == "always" && sway() > 0f || SystemClock.uptimeMillis() < stirEnd + EASE_MS && !aside() -> Pace.Frame
         else -> Pace.Still

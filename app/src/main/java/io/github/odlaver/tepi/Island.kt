@@ -828,6 +828,8 @@ class Island(
         eyeB = b
         if (oldA != null && oldA !== a && oldA !== b) oldA.seen(false)
         if (oldB != null && oldB !== a && oldB !== b) oldB.seen(false)
+        a?.small = false
+        b?.small = true
         if (a != null && a !== oldA && a !== oldB) a.seen(true)
         if (b != null && b !== oldA && b !== oldB) b.seen(true)
     }

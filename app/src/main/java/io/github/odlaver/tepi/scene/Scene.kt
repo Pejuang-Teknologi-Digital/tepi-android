@@ -111,6 +111,11 @@ abstract class Scene(protected val host: Host) {
     // Shown or taken off by the island
     open fun seen(on: Boolean) {}
 
+    // Only a bubble beside the island
+    var small = false
+        set(v) { if (field != v) { field = v; sized() } }
+    protected open fun sized() {}
+
     // How often it changes while shown
     open fun pace(panel: Boolean) = Pace.Still
 
