@@ -12,19 +12,33 @@ import android.widget.TextView
 
 // Full request; Allow below its last line. Questions and plans answered here
 class Request : Page() {
-    private val id get() = intent.getIntExtra(Confirm.ID, -1)
+    private var cur = -1
+    private val id: Int get() { if (cur < 0) cur = intent.getIntExtra(Confirm.ID, -1); return cur }
     private var open = false
     private var sent = false
-    // Question index to picked options and "Other" text; kept across rebuilds
-    private val picks = HashMap<Int, MutableSet<Int>>()
-    private val others = HashMap<Int, String>()
+    private var last: AgentAsk? = null
 
-    private fun ask() = Listener.instance?.pc?.asks?.firstOrNull { it.id == id }
+    // Claude Code may drop a question and ask it again under a new id (hook timeout):
+    // follow the same prompt instead of showing it gone
+    private fun ask(): AgentAsk? {
+        val all = Listener.instance?.pc?.asks ?: return null
+        val now = all.firstOrNull { it.id == id } ?: last?.let { was ->
+            val key = AskState.keyOf(was)
+            if (key.isEmpty()) null else all.firstOrNull { it.kind == was.kind && AskState.keyOf(it) == key }
+        }
+        if (now != null) {
+            cur = now.id
+            last = now
+            if (open) { AskState.shownId = now.id; AskState.shownKey = AskState.keyOf(now) }
+        }
+        return now
+    }
 
     // The laptop may answer first
     private val poll = object : Runnable {
         override fun run() {
-            if (open && ask() == null) rebuild()
+            val was = cur
+            if (open && (ask() == null || cur != was)) rebuild()
             if (open) col.postDelayed(this, 1000)
         }
     }
@@ -32,9 +46,12 @@ class Request : Page() {
     override fun onResume() {
         super.onResume()
         if (sent && ask() == null) finish() else poll.run()
+        ask()?.let { AskState.shownId = it.id; AskState.shownKey = AskState.keyOf(it) }
     }
 
     override fun onPause() {
+        AskState.shownId = -1
+        AskState.shownKey = ""
         col.removeCallbacks(poll)
         super.onPause()
     }
@@ -75,28 +92,19 @@ class Request : Page() {
 
     private fun beside() = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginStart = dpi(8f) }
 
-    // Answer for one question, null while unanswered; same rule as the laptop
-    private fun value(q: AskQuestion, qi: Int): String? {
-        val other = others[qi].orEmpty().replace('\n', ' ').trim()
-        val chosen = picks[qi].orEmpty()
-        if (!q.multi) return other.ifEmpty { chosen.firstOrNull()?.let { q.options.getOrNull(it)?.label } }
-        val parts = q.options.indices.filter { it in chosen }.map { q.options[it].label } + listOfNotNull(other.ifEmpty { null })
-        return if (parts.isEmpty()) null else parts.joinToString(", ")
-    }
-
     private fun question(it: AgentAsk) {
         header(getString(R.string.agent_question, it.agent))
         val about = listOf(it.project, it.note).filter { s -> s.isNotEmpty() }.joinToString(" · ")
         if (about.isNotEmpty()) note(about)
         lateinit var send: TextView
-        fun ready() = it.questions.indices.all { i -> value(it.questions[i], i) != null }
+        fun ready() = AskState.ready(it)
         fun refresh() { val ok = ready(); send.isEnabled = ok; send.alpha = if (ok) 1f else 0.4f }
         it.questions.forEachIndexed { qi, q ->
             val hint = getString(if (q.multi) R.string.ask_pick_any else R.string.ask_pick_one)
             label(if (q.header.isNotEmpty()) "${q.header} · $hint" else hint)
             val g = group()
             g.addView(heading(text(q.question, 16f, ink)).apply { setPadding(dpi(16f), dpi(14f), dpi(16f), dpi(12f)) })
-            val chosen = picks.getOrPut(qi) { mutableSetOf() }
+            val chosen = AskState.picked(q)
             val rows = ArrayList<LinearLayout>()
             lateinit var other: EditText
             fun mark() = rows.forEachIndexed { oi, r -> show(r, oi in chosen) }
@@ -104,13 +112,8 @@ class Request : Page() {
                 line(g)
                 val r = option(op.label, op.description)
                 val act = {
-                    if (q.multi) { if (!chosen.remove(oi)) chosen.add(oi) }
-                    else {
-                        chosen.clear()
-                        chosen.add(oi)
-                        // Picking an option drops the free text
-                        if (other.text.isNotEmpty()) other.setText("")
-                    }
+                    AskState.toggle(q, oi)
+                    if (!q.multi && other.text.isNotEmpty()) other.setText("")
                     mark()
                     refresh()
                 }
@@ -118,7 +121,7 @@ class Request : Page() {
                 g.addView(r)
                 rows.add(r)
             }
-            other = field(getString(R.string.ask_other), value = others[qi].orEmpty()).apply {
+            other = field(getString(R.string.ask_other), value = AskState.other(q)).apply {
                 id = "ask.other.$qi".hashCode() and 0xFFFFFF or 1
                 tag = "ask.other.$qi"
             }
@@ -126,9 +129,9 @@ class Request : Page() {
                 override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
                 override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
                 override fun afterTextChanged(s: Editable?) {
-                    others[qi] = s?.toString().orEmpty()
+                    AskState.setOther(q, s?.toString().orEmpty())
                     // Single choice: own words replace the pick
-                    if (!q.multi && others[qi].orEmpty().isNotBlank() && chosen.isNotEmpty()) { chosen.clear(); mark() }
+                    if (!q.multi && AskState.other(q).isNotBlank() && chosen.isNotEmpty()) { chosen.clear(); mark() }
                     refresh()
                 }
             })
@@ -138,8 +141,8 @@ class Request : Page() {
         val acts = actions()
         acts.addView(button(getString(R.string.deny), false, Icon.Close) { Listener.instance?.pc?.decide(id, "deny"); finish() })
         send = button(getString(R.string.ask_send), icon = Icon.Check) {
-            val map = it.questions.mapIndexedNotNull { i, q -> value(q, i)?.let { v -> q.question to v } }.toMap()
-            if (map.size == it.questions.size) { Listener.instance?.pc?.answer(id, map); finish() }
+            val map = AskState.answers(it)
+            if (map != null) { Listener.instance?.pc?.answer(id, map); AskState.forget(it); finish() }
         }
         acts.addView(send, beside())
         terminal()
