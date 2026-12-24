@@ -93,6 +93,14 @@
             android:taskAffinity=""
             android:windowSoftInputMode="adjustResize" />
 
+        <!-- One laptop agent session as a chat (laptop protocol 5) -->
+        <activity
+            android:name=".SessionChat"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:taskAffinity=""
+            android:windowSoftInputMode="adjustResize" />
+
         <!-- Reads the clipboard while in front, sends it to the laptop -->
         <activity
             android:name=".ClipSend"

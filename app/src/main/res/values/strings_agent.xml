@@ -58,5 +58,30 @@
 <string name="cmd_queued_at">Waiting since %1$s · goes in at the next stop</string>
 <string name="cmd_queued_n">%1$d queued</string>
 <string name="cmd_full">%1$d commands are waiting already. Cancel one to add another.</string>
+<!-- Laptop protocol 5: the session as a chat -->
+<string name="chat_open">Open the conversation</string>
+<string name="chat_hint">Command for the agent</string>
+<string name="chat_send">Send</string>
+<string name="chat_working">Working · %1$s</string>
+<string name="chat_working_plain">Working</string>
+<string name="chat_permission">Waiting for permission · %1$s</string>
+<string name="chat_held">Waiting for a phone reply · %1$s</string>
+<string name="chat_held_note">Your message goes in right away.</string>
+<string name="chat_idle">Agent idle — commands go in once the terminal is used again</string>
+<string name="chat_idle_hint">Turn on Wait for a phone reply in Tepi on the laptop to make it instant.</string>
+<string name="chat_offline">The laptop is not connected right now.</string>
+<string name="chat_gone">This session is no longer on the laptop.</string>
+<string name="chat_empty">No messages yet.</string>
+<string name="chat_off">The conversation is off on the laptop: Settings › Agents › Show the conversation on the phone.</string>
+<string name="chat_old_laptop">Update Tepi on the laptop to see the conversation here.</string>
+<string name="chat_other_agent">Only Claude Code sessions show their conversation here.</string>
+<string name="chat_no_commands">Commands go to Claude Code sessions only.</string>
+<string name="chat_more">Older messages stay on the laptop.</string>
+<string name="chat_pending">waiting</string>
+<string name="chat_pending_at">waiting · %1$s</string>
+<string name="chat_sent">sent ✓</string>
+<string name="chat_sending">sending…</string>
+<string name="chat_from_phone">from the phone</string>
+<string name="chat_cancel">Cancel this command</string>
 <string name="transfer_channel">Transfers from the laptop</string>
 </resources>

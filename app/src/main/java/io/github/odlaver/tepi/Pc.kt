@@ -43,10 +43,22 @@ class AskOption(val label: String, val description: String)
 class AskQuestion(val question: String, val header: String, val multi: Boolean, val options: List<AskOption>)
 // similar: live "allow similar" rules, label to end time (ms)
 // Protocol 4: handle (sessions[].id, 0 = older laptop), agent tag, commands (takes phone commands), queue oldest first
+// Protocol 5: wait "held" (a Stop waits for the phone until waitUntil, ms), "idle" (nothing holds it), "" while working
 class AgentRun(val project: String, val state: String, val activity: String, val similar: List<Pair<String, Long>> = emptyList(),
-    val handle: Int = 0, val agent: String = "", val commands: Boolean = false, val queue: List<QueuedCommand> = emptyList())
-// A command waiting for the session's next Stop; at in ms
-class QueuedCommand(val id: Int, val text: String, val at: Long)
+    val handle: Int = 0, val agent: String = "", val commands: Boolean = false, val queue: List<QueuedCommand> = emptyList(),
+    val wait: String = "", val waitUntil: Long = 0L) {
+    fun withQueue(q: List<QueuedCommand>) = AgentRun(project, state, activity, similar, handle, agent, commands, q, wait, waitUntil)
+    // Waiting commands only; sent ones stay listed a while (protocol 5)
+    val waiting get() = queue.filterNot { it.sent }
+}
+// A command for the session's next Stop; at in ms. Protocol 5: state "queued" or "sent" (sentAt, ms)
+class QueuedCommand(val id: Int, val text: String, val at: Long, val state: String = "queued", val sentAt: Long = 0L) {
+    val sent get() = state == "sent"
+}
+// One line of a session's conversation (protocol 5): role user, assistant, tool or phone; seq rises
+class ChatLine(val seq: Long, val role: String, val text: String, val at: Long)
+// Reply to a chat request; off: turned off on the laptop; reset: the transcript changed, start over
+class ChatBatch(val items: List<ChatLine>, val off: Boolean, val reset: Boolean)
 // Finished turn; hold: the agent waits for a reply until `until` (ms), protocol 3
 class AgentDone(val id: Int, val agent: String, val project: String, val summary: String, val secs: Int, val failed: Boolean, val at: Long, val hold: Boolean, val until: Long) {
     val waiting get() = hold && until > System.currentTimeMillis()
@@ -88,6 +100,15 @@ class Pc(private val context: Context, private val vault: Vault, private val pre
         private set
     // Protocol 4: the laptop takes commands for its sessions (setting "Antrean perintah dari HP")
     @Volatile var queueOn = false
+        private set
+    // Protocol 5: the laptop answers chat requests (false: older laptop, the chat stays hidden)
+    @Volatile var chats = false
+        private set
+    // Protocol 5: setting "Tampilkan percakapan di HP" on the laptop
+    @Volatile var chatOn = false
+        private set
+    // Protocol 5: a finished Stop can wait for a phone reply (setting "Tunggu balasan dari HP")
+    @Volatile var replyOn = false
         private set
     // Last command passed the device check: session handle, text; the sessions page clears its box
     @Volatile var sentCommand: Pair<Int, String>? = null
@@ -455,6 +476,10 @@ class Pc(private val context: Context, private val vault: Vault, private val pre
             // Protocol 4: command queue per session
             val queues = s.optInt("pv", 1) >= 4
             val newQueueOn = queues && s.optBoolean("queueOn", false)
+            // Protocol 5: wait state, sent commands, chat on request
+            val fifth = s.optInt("pv", 1) >= 5
+            val newChatOn = fifth && s.optBoolean("chatOn", true)
+            val newReplyOn = fifth && s.optBoolean("replyOn", false)
             val newAsks = (0 until a.length()).map { i ->
                 val o = a.getJSONObject(i)
                 val fl = o.optJSONArray("flags")
@@ -483,8 +508,10 @@ class Pc(private val context: Context, private val vault: Vault, private val pre
                     AgentRun(it.optString("project"), it.optString("state"), it.optString("activity"),
                         (0 until sim.length()).mapNotNull { k -> sim.optJSONObject(k) }.map { x -> x.optString("label") to x.optLong("until") },
                         if (queues) it.optInt("id", 0) else 0, it.optString("agent"), queues && it.optBoolean("commands", false) && it.optInt("id", 0) > 0,
-                        if (queues) (0 until q.length()).mapNotNull { k -> q.optJSONObject(k) }.map { x -> QueuedCommand(x.optInt("id"), x.optString("text"), x.optLong("at")) }
-                            .filter { x -> x.id > 0 } else emptyList())
+                        if (queues) (0 until q.length()).mapNotNull { k -> q.optJSONObject(k) }
+                            .map { x -> QueuedCommand(x.optInt("id"), x.optString("text"), x.optLong("at"), if (fifth) x.optString("state", "queued") else "queued", if (fifth) x.optLong("sentAt") else 0L) }
+                            .filter { x -> x.id > 0 } else emptyList(),
+                        if (fifth) it.optString("wait") else "", if (fifth) it.optLong("waitUntil") else 0L)
                 }
             }
             val fin = s.optJSONArray("finished") ?: JSONArray()
@@ -495,7 +522,7 @@ class Pc(private val context: Context, private val vault: Vault, private val pre
             val clip = r.optJSONObject("c")
             main.post {
                 if (gen == epoch) {
-                    asks = newAsks; runs = newRuns; done = newDone; queueOn = newQueueOn
+                    asks = newAsks; runs = newRuns; done = newDone; queueOn = newQueueOn; chats = fifth; chatOn = newChatOn; replyOn = newReplyOn
                     changed()
                     fresh(newDone)
                     clip?.let { clipIn(it) }
@@ -614,8 +641,27 @@ class Pc(private val context: Context, private val vault: Vault, private val pre
     fun cancelCommand(id: Int) {
         val body = JSONObject().put("queue_cancel", id)
         out.execute { key()?.let { reach(it, "/phone/decide", body) } }
-        runs = runs.map { r -> if (r.queue.none { it.id == id }) r else AgentRun(r.project, r.state, r.activity, r.similar, r.handle, r.agent, r.commands, r.queue.filterNot { it.id == id }) }
+        runs = runs.map { r -> if (r.queue.none { it.id == id }) r else r.withQueue(r.queue.filterNot { it.id == id }) }
         changed()
+    }
+
+    // Own thread: a slow chat read never holds up a command or an answer
+    private val talk = Executors.newSingleThreadExecutor()
+
+    // Protocol 5: conversation items of a session after seq (-1: the latest ones); null on main when unreachable
+    fun chat(handle: Int, after: Long, done: (ChatBatch?) -> Unit) {
+        val body = JSONObject().put("chat", JSONObject().put("session", handle).put("after", after))
+        talk.execute {
+            val r = key()?.let { reach(it, "/phone/decide", body) }
+            val c = r?.optJSONObject("chat")
+            val batch = if (c == null || c.optInt("session", -1) != handle) null else {
+                val a = c.optJSONArray("items") ?: JSONArray()
+                ChatBatch((0 until a.length()).mapNotNull { a.optJSONObject(it) }.map {
+                    ChatLine(it.optLong("seq", -1L), it.optString("role"), it.optString("text"), it.optLong("at"))
+                }.filter { it.seq >= 0 && it.text.isNotEmpty() }, c.optBoolean("off"), c.optBoolean("reset"))
+            }
+            main.post { done(batch) }
+        }
     }
 
     private fun doneCall(id: Int, body: JSONObject, sent: ((Boolean) -> Unit)?) {

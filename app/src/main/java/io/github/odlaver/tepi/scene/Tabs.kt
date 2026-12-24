@@ -18,6 +18,7 @@ import io.github.odlaver.tepi.Pc
 import io.github.odlaver.tepi.Prayer
 import io.github.odlaver.tepi.R
 import io.github.odlaver.tepi.Reminders
+import io.github.odlaver.tepi.SessionChat
 import io.github.odlaver.tepi.SessionsPage
 import io.github.odlaver.tepi.Task
 import io.github.odlaver.tepi.Ui
@@ -371,7 +372,9 @@ class AgentsTab(host: Host, private val pc: Pc) : TabScene(host) {
             val left = it.similar.maxOfOrNull { s -> s.second }?.let { end -> ((end - now + 59_999L) / 60_000L).toInt() } ?: 0
             val sim = if (left > 0) listOf(it.activity, host.ctx.getString(R.string.similar_left, left)).filter { s -> s.isNotEmpty() }.joinToString(" \u00b7 ") else it.activity
             // Laptop protocol 4: commands from this phone waiting for the next Stop
-            val what = if (it.queue.isEmpty()) sim else listOf(sim, host.ctx.getString(R.string.cmd_queued_n, it.queue.size)).filter { s -> s.isNotEmpty() }.joinToString(" \u00b7 ")
+            // Protocol 5: sent ones stay listed a while; only waiting ones count
+            val waiting = it.waiting.size
+            val what = if (waiting == 0) sim else listOf(sim, host.ctx.getString(R.string.cmd_queued_n, waiting)).filter { s -> s.isNotEmpty() }.joinToString(" \u00b7 ")
             Line(it.project, what, host.ctx.getString(when (it.state) {
                 "working" -> R.string.st_working
                 "waiting" -> R.string.st_waiting
@@ -397,8 +400,10 @@ class AgentsTab(host: Host, private val pc: Pc) : TabScene(host) {
         for (i in 0 until fits(lines.size, top)) { item(c, r, y, lines[i], a, row = i); y += rowH }
     }
 
+    // A row opens that session's chat; else the sessions page
     override fun hit(id: Int) {
-        host.open(Intent(host.ctx, SessionsPage::class.java))
+        val run = from?.getOrNull(id)
+        host.open(if (run != null && run.handle > 0) SessionChat.of(host.ctx, run.handle) else Intent(host.ctx, SessionsPage::class.java))
         host.collapse()
     }
 }

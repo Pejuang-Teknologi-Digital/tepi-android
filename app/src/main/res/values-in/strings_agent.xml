@@ -58,5 +58,30 @@
 <string name="cmd_queued_at">Antre sejak %1$s · masuk saat agen berhenti</string>
 <string name="cmd_queued_n">%1$d antre</string>
 <string name="cmd_full">Sudah %1$d perintah antre. Batalkan satu untuk menambah.</string>
+<!-- Protokol laptop 5: sesi sebagai chat -->
+<string name="chat_open">Buka percakapan</string>
+<string name="chat_hint">Perintah untuk agen</string>
+<string name="chat_send">Kirim</string>
+<string name="chat_working">Bekerja · %1$s</string>
+<string name="chat_working_plain">Bekerja</string>
+<string name="chat_permission">Menunggu izin · %1$s</string>
+<string name="chat_held">Menunggu balasan HP · %1$s</string>
+<string name="chat_held_note">Pesanmu langsung masuk.</string>
+<string name="chat_idle">Agen diam — perintah masuk setelah terminal dipakai lagi</string>
+<string name="chat_idle_hint">Nyalakan Tunggu balasan dari HP di Tepi laptop supaya langsung masuk.</string>
+<string name="chat_offline">Laptop sedang tidak tersambung.</string>
+<string name="chat_gone">Sesi ini sudah tidak ada di laptop.</string>
+<string name="chat_empty">Belum ada pesan.</string>
+<string name="chat_off">Percakapan dimatikan di laptop: Pengaturan › Agen › Tampilkan percakapan di HP.</string>
+<string name="chat_old_laptop">Perbarui Tepi di laptop untuk melihat percakapan di sini.</string>
+<string name="chat_other_agent">Hanya sesi Claude Code yang menampilkan percakapannya di sini.</string>
+<string name="chat_no_commands">Perintah hanya untuk sesi Claude Code.</string>
+<string name="chat_more">Pesan yang lebih lama tetap di laptop.</string>
+<string name="chat_pending">menunggu</string>
+<string name="chat_pending_at">menunggu · %1$s</string>
+<string name="chat_sent">terkirim ✓</string>
+<string name="chat_sending">mengirim…</string>
+<string name="chat_from_phone">dari HP</string>
+<string name="chat_cancel">Batalkan perintah ini</string>
 <string name="transfer_channel">Kiriman dari laptop</string>
 </resources>
