@@ -566,6 +566,9 @@ class Listener : NotificationListenerService() {
         val n = names.size
         val body = names.joinToString(", ")
         names.clear()
+        // Files from the laptop: a notification too, tap opens the Downloads app
+        if (!out) Finished.arrived(this, 2, if (n == 1) getString(one) else resources.getQuantityString(many, n, n), body + " \u00b7 Download/Tepi",
+            android.content.Intent(android.app.DownloadManager.ACTION_VIEW_DOWNLOADS))
         island?.refresh()
         if (island?.reads(shelfScene) == true) return
         val title = if (n == 1) getString(one) else resources.getQuantityString(many, n, n)
@@ -609,7 +612,8 @@ class Listener : NotificationListenerService() {
         val card = Alert("clip.in", getString(if (ok) R.string.clip_copied else R.string.clip_from_pc), text.take(120), Icon.Copy, acts, 5000L,
             short = getString(R.string.clip_from_pc))
         alert(card)
-        if (alerts?.up(card) != true) Finished.clip(this, text)
+        if (!ok || alerts?.up(card) != true) Finished.clip(this, text)
+        else Finished.arrived(this, 1, getString(R.string.clip_copied), text.take(300))
     }
 
     private fun missed(m: Move, what: Int) {

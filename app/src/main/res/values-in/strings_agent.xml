@@ -58,4 +58,5 @@
 <string name="cmd_queued_at">Antre sejak %1$s · masuk saat agen berhenti</string>
 <string name="cmd_queued_n">%1$d antre</string>
 <string name="cmd_full">Sudah %1$d perintah antre. Batalkan satu untuk menambah.</string>
+<string name="transfer_channel">Kiriman dari laptop</string>
 </resources>

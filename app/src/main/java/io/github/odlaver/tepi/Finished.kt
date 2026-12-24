@@ -63,6 +63,19 @@ object Finished {
         try { nm.notify(TAG_CLIP, ID_CLIP, b.build()) } catch (_: Exception) { }
     }
 
+    // Every clip or file that arrives gets a notification, so nothing changes quietly
+    fun arrived(c: Context, key: Int, title: String, body: String, tap: Intent? = null) {
+        if (!UpdateCheck.canNotify(c)) return
+        val nm = c.getSystemService(NotificationManager::class.java) ?: return
+        nm.createNotificationChannel(NotificationChannel("transfer", c.getString(R.string.transfer_channel), NotificationManager.IMPORTANCE_DEFAULT))
+        val b = Notification.Builder(c, "transfer").setSmallIcon(R.drawable.ic_mark).setContentTitle(title).setContentText(body)
+            .setStyle(Notification.BigTextStyle().bigText(body)).setAutoCancel(true).setOnlyAlertOnce(true).setTimeoutAfter(30 * 60_000L)
+            .setVisibility(Notification.VISIBILITY_PRIVATE)
+            .setPublicVersion(Notification.Builder(c, "transfer").setSmallIcon(R.drawable.ic_mark).setContentTitle(title).build())
+        if (tap != null) b.setContentIntent(PendingIntent.getActivity(c, key, tap.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+        try { nm.notify("transfer", key, b.build()) } catch (_: Exception) { }
+    }
+
     // Plain text into this phone's clipboard; false when Android refused
     fun copy(c: Context, text: String): Boolean = try {
         c.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("Tepi", text)) != null
