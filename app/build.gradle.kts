@@ -13,9 +13,8 @@ android {
         applicationId = "io.github.odlaver.tepi"
         minSdk = 26
         targetSdk = 36
-        versionCode = 38
-        // Pejuang Teknologi Digital fork: relay support
-        versionName = "2.6.1-ptd.8"
+        versionCode = 30
+        versionName = "2.6.1"
     }
 
     // Only the languages Tepi speaks
