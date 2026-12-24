@@ -34,4 +34,28 @@
 <string name="clip_from_pc">Clipboard dari laptop</string>
 <string name="clip_copied">Disalin dari laptop</string>
 <string name="clip_tap_copy">Ketuk untuk menyalin</string>
+<string name="clip_tile">Kirim clipboard</string>
+<string name="clip_chip">Kirim salinan ke laptop</string>
+<string name="clip_chip_toggle">Tombol kirim salinan di Home</string>
+<string name="clip_chip_toggle_sub">Di Home island selama laptop tersambung. Android hanya mengizinkan Tepi membaca clipboard saat kamu mengetuk</string>
+<string name="clip_secret">Seperti kata sandi atau kunci; tidak dikirim</string>
+<string name="clip_same">Teks ini dari laptop</string>
+<!-- Protokol laptop 4: perintah dari HP ke sesi yang sedang jalan -->
+<string name="sessions_title">Sesi agen</string>
+<string name="sessions_sub">Agen yang jalan di laptop; kirim perintah ke sesi Claude Code</string>
+<string name="sessions_unpaired">Hubungkan laptop dulu.</string>
+<string name="sessions_offline">Laptop sedang tidak tersambung; daftar ini mungkin lama.</string>
+<string name="cmd_old_laptop">Perbarui Tepi di laptop untuk mengirim perintah ke sesinya.</string>
+<string name="cmd_off">Perintah dimatikan di laptop. Nyalakan Antrean perintah dari HP di Tepi laptop: Pengaturan › HP dan akun › HP.</string>
+<string name="cmd_hint">Kirim perintah</string>
+<string name="cmd_send_to">Perintah untuk %1$s</string>
+<string name="cmd_send">Kirim</string>
+<string name="cmd_empty">Tulis perintah dulu</string>
+<string name="cmd_note">Setelah sidik jari atau kunci layar. Kalau agen sedang menunggu balasan, langsung diterima; kalau tidak, saat gilirannya selesai. Maksimal 5 antre; tiap perintah hilang setelah 30 menit.</string>
+<string name="cmd_confirm">Kirim perintah ini ke agen?</string>
+<string name="cmd_sent">Perintah terkirim ke laptop</string>
+<string name="cmd_failed">Perintah tidak sampai ke laptop</string>
+<string name="cmd_queued_at">Antre sejak %1$s · masuk saat agen berhenti</string>
+<string name="cmd_queued_n">%1$d antre</string>
+<string name="cmd_full">Sudah %1$d perintah antre. Batalkan satu untuk menambah.</string>
 </resources>

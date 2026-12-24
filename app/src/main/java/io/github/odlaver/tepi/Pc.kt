@@ -42,7 +42,11 @@ class AgentAsk(val id: Int, val agent: String, val project: String, val tool: St
 class AskOption(val label: String, val description: String)
 class AskQuestion(val question: String, val header: String, val multi: Boolean, val options: List<AskOption>)
 // similar: live "allow similar" rules, label to end time (ms)
-class AgentRun(val project: String, val state: String, val activity: String, val similar: List<Pair<String, Long>> = emptyList())
+// Protocol 4: handle (sessions[].id, 0 = older laptop), agent tag, commands (takes phone commands), queue oldest first
+class AgentRun(val project: String, val state: String, val activity: String, val similar: List<Pair<String, Long>> = emptyList(),
+    val handle: Int = 0, val agent: String = "", val commands: Boolean = false, val queue: List<QueuedCommand> = emptyList())
+// A command waiting for the session's next Stop; at in ms
+class QueuedCommand(val id: Int, val text: String, val at: Long)
 // Finished turn; hold: the agent waits for a reply until `until` (ms), protocol 3
 class AgentDone(val id: Int, val agent: String, val project: String, val summary: String, val secs: Int, val failed: Boolean, val at: Long, val hold: Boolean, val until: Long) {
     val waiting get() = hold && until > System.currentTimeMillis()
@@ -82,6 +86,11 @@ class Pc(private val context: Context, private val vault: Vault, private val pre
         private set
     @Volatile var online = false
         private set
+    // Protocol 4: the laptop takes commands for its sessions (setting "Antrean perintah dari HP")
+    @Volatile var queueOn = false
+        private set
+    // Last command passed the device check: session handle, text; the sessions page clears its box
+    @Volatile var sentCommand: Pair<Int, String>? = null
 
     // New finished turns, on main
     var onDone: ((List<AgentDone>) -> Unit)? = null
@@ -125,6 +134,10 @@ class Pc(private val context: Context, private val vault: Vault, private val pre
     var showDone: Boolean
         get() = prefs.bool("pc.done", true)
         set(v) = prefs.set("pc.done", v)
+    // Send-copy button on the island's Home
+    var clipChip: Boolean
+        get() = prefs.bool("pc.clip.chip", true)
+        set(v) = prefs.set("pc.clip.chip", v)
 
     private fun key() = vault.get("pc.key")?.let { Base64.decode(it, Base64.NO_WRAP) }
 
@@ -439,6 +452,9 @@ class Pc(private val context: Context, private val vault: Vault, private val pre
             val rich = s.optInt("pv", 1) >= 2
             // Protocol 3: allow similar, finished turns, replies
             val newer = s.optInt("pv", 1) >= 3
+            // Protocol 4: command queue per session
+            val queues = s.optInt("pv", 1) >= 4
+            val newQueueOn = queues && s.optBoolean("queueOn", false)
             val newAsks = (0 until a.length()).map { i ->
                 val o = a.getJSONObject(i)
                 val fl = o.optJSONArray("flags")
@@ -463,8 +479,12 @@ class Pc(private val context: Context, private val vault: Vault, private val pre
             val newRuns = (0 until ss.length()).map { i ->
                 ss.getJSONObject(i).let {
                     val sim = it.optJSONArray("similar") ?: JSONArray()
+                    val q = it.optJSONArray("queue") ?: JSONArray()
                     AgentRun(it.optString("project"), it.optString("state"), it.optString("activity"),
-                        (0 until sim.length()).mapNotNull { k -> sim.optJSONObject(k) }.map { x -> x.optString("label") to x.optLong("until") })
+                        (0 until sim.length()).mapNotNull { k -> sim.optJSONObject(k) }.map { x -> x.optString("label") to x.optLong("until") },
+                        if (queues) it.optInt("id", 0) else 0, it.optString("agent"), queues && it.optBoolean("commands", false) && it.optInt("id", 0) > 0,
+                        if (queues) (0 until q.length()).mapNotNull { k -> q.optJSONObject(k) }.map { x -> QueuedCommand(x.optInt("id"), x.optString("text"), x.optLong("at")) }
+                            .filter { x -> x.id > 0 } else emptyList())
                 }
             }
             val fin = s.optJSONArray("finished") ?: JSONArray()
@@ -475,7 +495,7 @@ class Pc(private val context: Context, private val vault: Vault, private val pre
             val clip = r.optJSONObject("c")
             main.post {
                 if (gen == epoch) {
-                    asks = newAsks; runs = newRuns; done = newDone
+                    asks = newAsks; runs = newRuns; done = newDone; queueOn = newQueueOn
                     changed()
                     fresh(newDone)
                     clip?.let { clipIn(it) }
@@ -578,6 +598,25 @@ class Pc(private val context: Context, private val vault: Vault, private val pre
 
     // Let it stop now; the card goes
     fun dismissDone(id: Int) = doneCall(id, JSONObject().put("done", id).put("dismiss", true), null)
+
+    // Protocol 4: command for a running session (after the device check); the laptop delivers it at
+    // a held Stop now, else at the session's next Stop. sent: reached the laptop, on main
+    fun command(handle: Int, text: String, sent: ((Boolean) -> Unit)? = null) {
+        sentCommand = handle to text
+        val body = JSONObject().put("queue", JSONObject().put("session", handle).put("text", text.trim().take(REPLY_MAX)))
+        out.execute {
+            val ok = key()?.let { reach(it, "/phone/decide", body) } != null
+            main.post { sent?.invoke(ok) }
+        }
+    }
+
+    // Take a queued command back; no check needed, it only stops something
+    fun cancelCommand(id: Int) {
+        val body = JSONObject().put("queue_cancel", id)
+        out.execute { key()?.let { reach(it, "/phone/decide", body) } }
+        runs = runs.map { r -> if (r.queue.none { it.id == id }) r else AgentRun(r.project, r.state, r.activity, r.similar, r.handle, r.agent, r.commands, r.queue.filterNot { it.id == id }) }
+        changed()
+    }
 
     private fun doneCall(id: Int, body: JSONObject, sent: ((Boolean) -> Unit)?) {
         out.execute {

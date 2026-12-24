@@ -85,6 +85,14 @@
             android:taskAffinity=""
             android:windowSoftInputMode="adjustResize" />
 
+        <!-- Laptop agent sessions: send a command to a Claude Code session -->
+        <activity
+            android:name=".SessionsPage"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:taskAffinity=""
+            android:windowSoftInputMode="adjustResize" />
+
         <!-- Reads the clipboard while in front, sends it to the laptop -->
         <activity
             android:name=".ClipSend"
@@ -237,6 +245,18 @@
             android:exported="true"
             android:icon="@drawable/ic_mark"
             android:label="@string/suruh"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <!-- Clipboard to the laptop, one tap from Quick Settings -->
+        <service
+            android:name=".ClipTile"
+            android:exported="true"
+            android:icon="@drawable/ic_mark"
+            android:label="@string/clip_tile"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>
                 <action android:name="android.service.quicksettings.action.QS_TILE" />

@@ -29,6 +29,7 @@ import io.github.odlaver.tepi.scene.AlertScene
 import io.github.odlaver.tepi.scene.BriefScene
 import io.github.odlaver.tepi.scene.CallScene
 import io.github.odlaver.tepi.scene.ClassRow
+import io.github.odlaver.tepi.scene.ClipRow
 import io.github.odlaver.tepi.scene.TaskRow
 import io.github.odlaver.tepi.scene.TasksScene
 import io.github.odlaver.tepi.scene.ClockScene
@@ -401,6 +402,11 @@ class Listener : NotificationListenerService() {
         isl.home.rows.add(TaskRow(isl, agenda, agendaTab))
         isl.home.rows.add(NoteRow(isl, notes) { open(Items::class.java, Items.NOTES) })
         isl.home.rows.add(ShelfRow(isl, shelf) { picked(it) })
+        // Laptop reachable: a button for this phone's clipboard, read only on the tap
+        isl.home.rows.add(ClipRow(isl, { pc.linked && pc.online && pc.clipChip }, { pc.name.ifEmpty { getString(R.string.laptop) } }) {
+            isl.collapse()
+            go(android.content.Intent(this, ClipSend::class.java).putExtra(ClipSend.GUARD, true))
+        })
         isl.homeExtras.add { if (Access.paused(this)) Action(getString(R.string.perm_access), primary = true, icon = Icon.Hand) { Access.openSettings(this) } else null }
         isl.homeExtras.add { if (!timers.active) Action(getString(R.string.t_focus_n, 25), primary = true, icon = Icon.Timer) { timers.focus(25) } else null }
         isl.homeExtras.add { Action(getString(R.string.note_new), icon = Icon.Note, personal = true) { newNote() } }
@@ -592,7 +598,8 @@ class Listener : NotificationListenerService() {
     }
 
     // Last text the laptop sent, for "copy again"
-    private var laptopClip = ""
+    var laptopClip = ""
+        private set
 
     // Asked for on the laptop: into this clipboard now; a tap copies it again
     private fun clipIn(text: String) {

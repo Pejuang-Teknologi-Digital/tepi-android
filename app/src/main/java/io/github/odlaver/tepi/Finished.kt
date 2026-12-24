@@ -180,12 +180,18 @@ class ClipSend : Activity() {
         super.onWindowFocusChanged(hasFocus)
         if (!hasFocus || done) return
         done = true
+        val clip: ClipData? = try { getSystemService(ClipboardManager::class.java)?.primaryClip } catch (_: Exception) { null }
         val read: String? = try {
-            getSystemService(ClipboardManager::class.java)?.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(this)?.toString()
+            clip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(this)?.toString()
         } catch (_: Exception) { null }
         val text = read.orEmpty()
-        val pc: Pc? = Listener.instance?.pc
+        val l: Listener? = Listener.instance
+        val pc: Pc? = l?.pc
+        // One-tap paths (Home button, tile): passwords and keys stay here
+        val guard = intent.getBooleanExtra(GUARD, false)
         val msg = if (text.isBlank()) R.string.clip_empty
+            else if (guard && (ClipGuard.sensitive(clip) || ClipGuard.risky(text))) R.string.clip_secret
+            else if (guard && l != null && text == l.laptopClip) R.string.clip_same
             else if (pc == null || !pc.clip(text)) R.string.pc_send_failed
             else if (pc.online) R.string.clip_sent
             else R.string.clip_away
@@ -193,5 +199,9 @@ class ClipSend : Activity() {
         finish()
         @Suppress("DEPRECATION")
         overridePendingTransition(0, 0)
+    }
+
+    companion object {
+        const val GUARD = "guard"
     }
 }

@@ -375,6 +375,7 @@ class Section : Page() {
         row(g, getString(R.string.pc_send_files), getString(R.string.pc_send_files_sub), icon = Icon.Send, key = "pc.files") { startActivity(Intent(this, PickSendActivity::class.java)) }
         // Read while this page is in front, sent once
         row(g, getString(R.string.clip_to_pc), getString(R.string.clip_to_pc_sub), icon = Icon.Copy, key = "pc.clip") { startActivity(Intent(this, ClipSend::class.java)) }
+        toggle(g, getString(R.string.clip_chip_toggle), getString(R.string.clip_chip_toggle_sub), pc.clipChip, key = "pc.clip.chip") { pc.clipChip = it }
         label(getString(R.string.pc_share))
         val s = group()
         lateinit var apps: LinearLayout
@@ -386,7 +387,10 @@ class Section : Page() {
             key = "pc.notifs.apps") { startActivity(Intent(this, PcApps::class.java)) }
         toggle(s, getString(R.string.pc_otp), getString(R.string.pc_otp_sub), pc.sendOtp, key = "pc.otp") { pc.sendOtp = it }
         label(getString(R.string.done_section))
-        toggle(group(), getString(R.string.done_toggle), getString(R.string.done_toggle_sub), pc.showDone, key = "pc.done") { pc.showDone = it }
+        val ag = group()
+        toggle(ag, getString(R.string.done_toggle), getString(R.string.done_toggle_sub), pc.showDone, key = "pc.done") { pc.showDone = it }
+        // Running sessions; commands for Claude Code (laptop protocol 4)
+        row(ag, getString(R.string.sessions_title), getString(R.string.sessions_sub), icon = Icon.Code, key = "pc.sessions") { startActivity(Intent(this, SessionsPage::class.java)) }
         addButton(button(getString(R.string.disconnect), false) {
             confirm(getString(R.string.pc_forget, name), getString(R.string.pc_forget_sub), getString(R.string.disconnect)) { pc.forget(); open = null; rebuild() }
         }, 20f)

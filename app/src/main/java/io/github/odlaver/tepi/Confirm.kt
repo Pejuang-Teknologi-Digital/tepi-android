@@ -30,12 +30,20 @@ class Confirm : Activity() {
         })
     }
 
-    private fun title() = if (intent.hasExtra(REPLY)) R.string.done_reply_confirm else R.string.allow_title
+    private fun title() = when {
+        intent.hasExtra(COMMAND) -> R.string.cmd_confirm
+        intent.hasExtra(REPLY) -> R.string.done_reply_confirm
+        else -> R.string.allow_title
+    }
 
     // What the check unlocks
     private fun go(pc: Pc, id: Int) {
         val reply = intent.getStringExtra(REPLY)
+        val command = intent.getStringExtra(COMMAND)
         when {
+            command != null -> pc.command(id, command) { ok ->
+                android.widget.Toast.makeText(applicationContext, getString(if (ok) R.string.cmd_sent else R.string.cmd_failed), android.widget.Toast.LENGTH_SHORT).show()
+            }
             reply != null -> pc.replyDone(id, reply) { ok -> if (!ok) android.widget.Toast.makeText(applicationContext, getString(R.string.done_reply_failed), android.widget.Toast.LENGTH_SHORT).show() }
             intent.getBooleanExtra(PLAN, false) -> pc.plan(id, true)
             else -> pc.decide(id, "allow", intent.getBooleanExtra(SEEN, false), intent.getBooleanExtra(SIMILAR, false))
@@ -74,5 +82,7 @@ class Confirm : Activity() {
         const val SIMILAR = "similar"
         // Reply to a finished agent; ID is the finished turn
         const val REPLY = "reply"
+        // Command for a running agent session (protocol 4); ID is the session handle
+        const val COMMAND = "command"
     }
 }

@@ -34,4 +34,28 @@
 <string name="clip_from_pc">Clipboard from the laptop</string>
 <string name="clip_copied">Copied from the laptop</string>
 <string name="clip_tap_copy">Tap to copy</string>
+<string name="clip_tile">Send clipboard</string>
+<string name="clip_chip">Send copy to laptop</string>
+<string name="clip_chip_toggle">Send copy button on Home</string>
+<string name="clip_chip_toggle_sub">On the island Home while the laptop is connected. Android lets Tepi read the clipboard only when you tap</string>
+<string name="clip_secret">Looks like a password or key; not sent</string>
+<string name="clip_same">This text came from the laptop</string>
+<!-- Laptop protocol 4: commands from the phone to a running session -->
+<string name="sessions_title">Agent sessions</string>
+<string name="sessions_sub">Running agents on the laptop; send a command to a Claude Code session</string>
+<string name="sessions_unpaired">Connect the laptop first.</string>
+<string name="sessions_offline">The laptop is not connected right now; this list may be old.</string>
+<string name="cmd_old_laptop">Update Tepi on the laptop to send commands to its sessions.</string>
+<string name="cmd_off">Commands are off on the laptop. Turn on Command queue from the phone in Tepi on the laptop: Settings › Phone and accounts › Phone.</string>
+<string name="cmd_hint">Send command</string>
+<string name="cmd_send_to">Command for %1$s</string>
+<string name="cmd_send">Send</string>
+<string name="cmd_empty">Type a command first</string>
+<string name="cmd_note">After your fingerprint or screen lock. If the agent is waiting for a reply it gets it now, else when it finishes its turn. Up to 5 wait; each is dropped after 30 minutes.</string>
+<string name="cmd_confirm">Send this command to the agent?</string>
+<string name="cmd_sent">Command sent to the laptop</string>
+<string name="cmd_failed">The command did not reach the laptop</string>
+<string name="cmd_queued_at">Waiting since %1$s · goes in at the next stop</string>
+<string name="cmd_queued_n">%1$d queued</string>
+<string name="cmd_full">%1$d commands are waiting already. Cancel one to add another.</string>
 </resources>

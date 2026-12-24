@@ -17,6 +17,7 @@ import io.github.odlaver.tepi.Icon
 import io.github.odlaver.tepi.Pc
 import io.github.odlaver.tepi.R
 import io.github.odlaver.tepi.Request
+import io.github.odlaver.tepi.SessionsPage
 
 // Permission request from a laptop agent
 class AgentScene(host: Host, private val pc: Pc) : Scene(host) {
@@ -278,5 +279,12 @@ class AgentRow(private val host: Host, private val pc: Pc) : HomeRow {
         }
         ui.text(c, label, ui.body, r.left, r.top + ui.dp(12f), r.width(), a)
         ui.text(c, value, ui.label, r.left, r.top + ui.dp(30f), r.width(), a)
+    }
+
+    // Sessions page: details and "Send command" (laptop protocol 4)
+    override fun tap(x: Float, y: Float): Boolean {
+        host.haptic()
+        host.open(Intent(host.ctx, SessionsPage::class.java))
+        return true
     }
 }
