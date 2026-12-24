@@ -356,12 +356,20 @@ class AgentsTab(host: Host, private val pc: Pc) : TabScene(host) {
         return at.isNotEmpty() && at == known
     }
 
+    // Minute the "allow similar" time was counted
+    private var minute = 0L
+
     private fun load() {
         val runs = pc.runs
-        if (runs === from) return
+        val now = System.currentTimeMillis()
+        if (runs === from && now / 60_000L == minute) return
         from = runs
+        minute = now / 60_000L
         lines = runs.take(4).map {
-            Line(it.project, it.activity, host.ctx.getString(when (it.state) {
+            // Laptop protocol 3: minutes left on "allow similar"
+            val left = it.similar.maxOfOrNull { s -> s.second }?.let { end -> ((end - now + 59_999L) / 60_000L).toInt() } ?: 0
+            val what = if (left > 0) listOf(it.activity, host.ctx.getString(R.string.similar_left, left)).filter { s -> s.isNotEmpty() }.joinToString(" \u00b7 ") else it.activity
+            Line(it.project, what, host.ctx.getString(when (it.state) {
                 "working" -> R.string.st_working
                 "waiting" -> R.string.st_waiting
                 "done" -> R.string.st_done

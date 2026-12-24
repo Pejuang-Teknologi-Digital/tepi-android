@@ -373,6 +373,8 @@ class Section : Page() {
         }
         row(g, name, status, lamp(pc.online), Icon.Laptop)
         row(g, getString(R.string.pc_send_files), getString(R.string.pc_send_files_sub), icon = Icon.Send, key = "pc.files") { startActivity(Intent(this, PickSendActivity::class.java)) }
+        // Read while this page is in front, sent once
+        row(g, getString(R.string.clip_to_pc), getString(R.string.clip_to_pc_sub), icon = Icon.Copy, key = "pc.clip") { startActivity(Intent(this, ClipSend::class.java)) }
         label(getString(R.string.pc_share))
         val s = group()
         lateinit var apps: LinearLayout
@@ -383,6 +385,8 @@ class Section : Page() {
         row(apps, getString(R.string.pc_notif_apps), if (off == 0) getString(R.string.pc_notif_apps_all) else resources.getQuantityString(R.plurals.pc_notif_apps_off, off, off),
             key = "pc.notifs.apps") { startActivity(Intent(this, PcApps::class.java)) }
         toggle(s, getString(R.string.pc_otp), getString(R.string.pc_otp_sub), pc.sendOtp, key = "pc.otp") { pc.sendOtp = it }
+        label(getString(R.string.done_section))
+        toggle(group(), getString(R.string.done_toggle), getString(R.string.done_toggle_sub), pc.showDone, key = "pc.done") { pc.showDone = it }
         addButton(button(getString(R.string.disconnect), false) {
             confirm(getString(R.string.pc_forget, name), getString(R.string.pc_forget_sub), getString(R.string.disconnect)) { pc.forget(); open = null; rebuild() }
         }, 20f)

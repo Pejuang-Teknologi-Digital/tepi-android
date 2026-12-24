@@ -82,6 +82,15 @@ class Request : Page() {
             sent = true
             startActivity(Intent(this, Confirm::class.java).putExtra(Confirm.ID, id).putExtra(Confirm.WHAT, it.key).putExtra(Confirm.SEEN, true))
         }, beside())
+        // Laptop protocol 3: the same tool and pattern for 10 minutes, this session only
+        if (!it.cut && it.similar.isNotEmpty()) {
+            note(getString(R.string.similar_note, it.similar))
+            addButton(button(getString(R.string.similar_allow), false, Icon.Check) {
+                sent = true
+                startActivity(Intent(this, Confirm::class.java).putExtra(Confirm.ID, id).putExtra(Confirm.WHAT, getString(R.string.similar_what, it.similar))
+                    .putExtra(Confirm.SEEN, true).putExtra(Confirm.SIMILAR, true))
+            }, 8f)
+        }
     }
 
     private fun actions(): LinearLayout {

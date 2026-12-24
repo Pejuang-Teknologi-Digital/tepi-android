@@ -87,6 +87,12 @@ Diukur di Redmi Note 14 (Android 16, layar 120 Hz):
 | Panel dibuka dan ditutup 20 kali | 0 dari 3.238 bingkai terlambat |
 | Ukuran APK Lite | 686 KB |
 
+## Unduh
+
+APK fork Pejuang Teknologi Digital ada di [Releases](https://github.com/Pejuang-Teknologi-Digital/tepi-android/releases): `Tepi-<versi>-lite.apk`, `Tepi-<versi>-full.apk`, dan `SHA256SUMS.txt`. APK dibangun dan ditandatangani otomatis oleh GitHub Actions dari tag `v*`.
+
+APK ini ditandatangani dengan kunci **Pejuang Teknologi Digital**, berbeda dari Tepi resmi. Kalau Tepi resmi sudah terpasang, hapus dulu (cadangkan pengaturan ke file kalau perlu), baru pasang APK ini. Android menolak memasang di atas aplikasi dengan tanda tangan lain.
+
 ## Pasang
 
 APK terbaru ada di [Releases](https://github.com/odlaver/tepi-android/releases). Butuh Android 8 ke atas, prosesor apa pun. Pilih Lite kecuali butuh terjemahan di HP (Full, khusus arm64). APK ditandatangani R. Revaldo Vabiansyah, jadi versi berikutnya bisa dipasang di atasnya tanpa menghapus aplikasi.

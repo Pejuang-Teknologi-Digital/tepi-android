@@ -77,6 +77,23 @@
             android:exported="false"
             android:taskAffinity="" />
 
+        <!-- Finished laptop agent: summary and reply box -->
+        <activity
+            android:name=".DonePage"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:taskAffinity=""
+            android:windowSoftInputMode="adjustResize" />
+
+        <!-- Reads the clipboard while in front, sends it to the laptop -->
+        <activity
+            android:name=".ClipSend"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@style/Tepi.Hop" />
+
         <activity
             android:name=".Apps"
             android:exported="false" />

@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+<!-- Protokol laptop 3: agen selesai, balasan, izin sejenis, clipboard -->
+<string name="done_title">%1$s selesai</string>
+<string name="done_failed_title">%1$s berhenti, ada galat</string>
+<string name="done_public">Agen selesai</string>
+<string name="done_reply">Balas</string>
+<string name="done_stop">Selesai saja</string>
+<string name="done_send">Kirim</string>
+<string name="done_reply_label">Balas ke %1$s</string>
+<string name="done_reply_hint">Apa yang dikerjakan berikutnya?</string>
+<string name="done_reply_note">Dikirim ke agen sebagai instruksi berikutnya, setelah sidik jari atau kunci layar. Agen menunggu sampai %1$s.</string>
+<string name="done_reply_empty">Tulis balasan dulu</string>
+<string name="done_reply_confirm">Kirim ini ke agen?</string>
+<string name="done_reply_failed">Balasan tidak sampai ke laptop</string>
+<string name="done_not_waiting">Agen tidak sedang menunggu balasan. Untuk membalas dari HP, nyalakan Tunggu balasan dari HP di Tepi laptop: Pengaturan › HP dan akun › HP.</string>
+<string name="done_gone">Giliran ini sudah tidak ada di laptop.</string>
+<string name="done_channel">Agen di laptop</string>
+<string name="done_channel_quiet">Agen di laptop, senyap</string>
+<string name="done_section">Agen di laptop</string>
+<string name="done_toggle">Saat agen selesai</string>
+<string name="done_toggle_sub">Kartu dan notifikasi berisi ringkasan, untuk kerja 20 detik ke atas</string>
+<string name="similar_allow">Izinkan sejenis 10 menit</string>
+<string name="similar_short">Sejenis</string>
+<string name="similar_note">Izinkan sejenis juga mengizinkan permintaan sejenis di sesi ini selama 10 menit tanpa bertanya: %1$s</string>
+<string name="similar_what">Izinkan sejenis 10 menit: %1$s</string>
+<string name="similar_left">izin sejenis %1$d mnt</string>
+<string name="clip_to_pc">Kirim clipboard ke laptop</string>
+<string name="clip_to_pc_sub">Hanya teks, sekali kirim; laptop langsung menyalinnya</string>
+<string name="clip_sent">Clipboard terkirim ke laptop</string>
+<string name="clip_away">Laptop belum tersambung; mungkin tidak sampai</string>
+<string name="clip_empty">Tidak ada teks di clipboard</string>
+<string name="clip_shared">Terkirim ke clipboard laptop</string>
+<string name="clip_from_pc">Clipboard dari laptop</string>
+<string name="clip_copied">Disalin dari laptop</string>
+<string name="clip_tap_copy">Ketuk untuk menyalin</string>
+</resources>

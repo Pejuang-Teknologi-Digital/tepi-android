@@ -104,15 +104,19 @@ class AgentScene(host: Host, private val pc: Pc) : Scene(host) {
         y = tmp.bottom
         if (flags.isNotEmpty()) { ui.text(c, flags, ui.small, r.left, y + ui.dp(13f), r.width(), a); y += ui.dp(16f) }
         y += ui.s12
-        ui.button(c, taps.slot(ui, DENY, r, y, 0, 2), host.ctx.getString(R.string.deny), a, false, Icon.Close)
+        // Nobody allows what the card cannot show
+        val whole = !it.question && !it.isPlan && it.brief && l.getEllipsisCount(l.lineCount - 1) == 0
+        // Laptop protocol 3: "similar" between Deny and Allow
+        val three = whole && it.similar.isNotEmpty()
+        val of = if (three) 3 else 2
+        ui.button(c, taps.slot(ui, DENY, r, y, 0, of), host.ctx.getString(R.string.deny), a, false, Icon.Close)
         // Questions and plans: answered on the full page
         if (it.question || it.isPlan) {
             ui.button(c, taps.slot(ui, READ, r, y, 1, 2), host.ctx.getString(if (it.question) R.string.ask_answer else R.string.plan_read), a, true, Icon.Eye)
             return
         }
-        // Nobody allows what the card cannot show
-        val whole = it.brief && l.getEllipsisCount(l.lineCount - 1) == 0
-        val go = taps.slot(ui, if (whole) ALLOW else READ, r, y, 1, 2)
+        if (three) ui.button(c, taps.slot(ui, SIMILAR, r, y, 1, 3), host.ctx.getString(R.string.similar_short), a, false)
+        val go = taps.slot(ui, if (whole) ALLOW else READ, r, y, of - 1, of)
         if (whole) ui.button(c, go, host.ctx.getString(R.string.allow), a, true, Icon.Check)
         else ui.button(c, go, host.ctx.getString(R.string.request_read), a, true, Icon.Eye)
     }
@@ -146,6 +150,8 @@ class AgentScene(host: Host, private val pc: Pc) : Scene(host) {
         when (id) {
             DENY -> pc.decide(it.id, "deny")
             READ -> host.open(Intent(host.ctx, Request::class.java).putExtra(Confirm.ID, it.id))
+            SIMILAR -> host.open(Intent(host.ctx, Confirm::class.java).putExtra(Confirm.ID, it.id).putExtra(Confirm.WHAT, host.ctx.getString(R.string.similar_what, it.similar))
+                .putExtra(Confirm.SIMILAR, true).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK))
             else -> host.open(Intent(host.ctx, Confirm::class.java).putExtra(Confirm.ID, it.id).putExtra(Confirm.WHAT, it.key).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK))
         }
         return true
@@ -241,6 +247,7 @@ class AgentScene(host: Host, private val pc: Pc) : Scene(host) {
         const val SEND = 5
         const val OTHER = 6
         const val OFF = 7
+        const val SIMILAR = 8
         const val OPT = 100
     }
 }

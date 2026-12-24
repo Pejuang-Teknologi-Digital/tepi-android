@@ -33,14 +33,20 @@ import javax.crypto.spec.SecretKeySpec
 
 // brief: key is whole; cut: detail isn't
 // kind: permission, question (AskUserQuestion), plan (ExitPlanMode); laptop protocol 2+
+// similar: what "allow similar for 10 minutes" covers; empty when not offered (protocol 3)
 class AgentAsk(val id: Int, val agent: String, val project: String, val tool: String, val key: String, val note: String, val detail: String, val flags: List<String>, val brief: Boolean, val cut: Boolean,
-    val kind: String = "permission", val questions: List<AskQuestion> = emptyList(), val plan: String = "", val planCut: Boolean = false) {
+    val kind: String = "permission", val questions: List<AskQuestion> = emptyList(), val plan: String = "", val planCut: Boolean = false, val similar: String = "") {
     val question get() = kind == "question" && questions.isNotEmpty()
     val isPlan get() = kind == "plan"
 }
 class AskOption(val label: String, val description: String)
 class AskQuestion(val question: String, val header: String, val multi: Boolean, val options: List<AskOption>)
-class AgentRun(val project: String, val state: String, val activity: String)
+// similar: live "allow similar" rules, label to end time (ms)
+class AgentRun(val project: String, val state: String, val activity: String, val similar: List<Pair<String, Long>> = emptyList())
+// Finished turn; hold: the agent waits for a reply until `until` (ms), protocol 3
+class AgentDone(val id: Int, val agent: String, val project: String, val summary: String, val secs: Int, val failed: Boolean, val at: Long, val hold: Boolean, val until: Long) {
+    val waiting get() = hold && until > System.currentTimeMillis()
+}
 // Pairing QR: LAN addresses, relay base, or both
 class PairLink(val hosts: List<String>, val relay: String, val code: String)
 
@@ -71,8 +77,17 @@ class Pc(private val context: Context, private val vault: Vault, private val pre
         private set
     @Volatile var runs: List<AgentRun> = emptyList()
         private set
+    // Finished turns, newest first
+    @Volatile var done: List<AgentDone> = emptyList()
+        private set
     @Volatile var online = false
         private set
+
+    // New finished turns, on main
+    var onDone: ((List<AgentDone>) -> Unit)? = null
+
+    // Laptop clipboard asked for on the laptop; on main
+    var onClip: ((String) -> Unit)? = null
 
     // Files under way, both directions
     val moves = Transfers { changed() }
@@ -106,6 +121,10 @@ class Pc(private val context: Context, private val vault: Vault, private val pre
     var sendOtp: Boolean
         get() = prefs.bool("pc.otp", true)
         set(v) = prefs.set("pc.otp", v)
+    // Card and notification when an agent finishes
+    var showDone: Boolean
+        get() = prefs.bool("pc.done", true)
+        set(v) = prefs.set("pc.done", v)
 
     private fun key() = vault.get("pc.key")?.let { Base64.decode(it, Base64.NO_WRAP) }
 
@@ -316,7 +335,7 @@ class Pc(private val context: Context, private val vault: Vault, private val pre
         shareTarget(false)
         synchronized(iconsSent) { iconsSent.clear() }
         synchronized(taken) { taken.clear(); tries.clear() }
-        asks = emptyList(); runs = emptyList()
+        asks = emptyList(); runs = emptyList(); done = emptyList()
         for (m in moves.list) moves.drop(m)
         main.post { changed() }
     }
@@ -355,6 +374,7 @@ class Pc(private val context: Context, private val vault: Vault, private val pre
         watchNet(false)
         asks = emptyList()
         runs = emptyList()
+        done = emptyList()
     }
 
     // Screen lit: poll now, skip any pause
@@ -417,6 +437,8 @@ class Pc(private val context: Context, private val vault: Vault, private val pre
             val a = s.optJSONArray("approvals") ?: JSONArray()
             // Protocol 2: questions and plans with real answers
             val rich = s.optInt("pv", 1) >= 2
+            // Protocol 3: allow similar, finished turns, replies
+            val newer = s.optInt("pv", 1) >= 3
             val newAsks = (0 until a.length()).map { i ->
                 val o = a.getJSONObject(i)
                 val fl = o.optJSONArray("flags")
@@ -435,13 +457,50 @@ class Pc(private val context: Context, private val vault: Vault, private val pre
                 } ?: emptyList()
                 AgentAsk(o.optInt("id"), o.optString("agent"), o.optString("project"), o.optString("tool"), short, o.optString("note"),
                     full, if (fl == null) emptyList() else (0 until fl.length()).map { fl.optString(it) }, brief, o.optBoolean("cut", long),
-                    kind, qs, o.optString("plan"), o.optBoolean("planCut"))
+                    kind, qs, o.optString("plan"), o.optBoolean("planCut"), if (newer) o.optString("similar") else "")
             }
             val ss = s.optJSONArray("sessions") ?: JSONArray()
-            val newRuns = (0 until ss.length()).map { i -> ss.getJSONObject(i).let { AgentRun(it.optString("project"), it.optString("state"), it.optString("activity")) } }
-            main.post { if (gen == epoch) { asks = newAsks; runs = newRuns; changed() } }
+            val newRuns = (0 until ss.length()).map { i ->
+                ss.getJSONObject(i).let {
+                    val sim = it.optJSONArray("similar") ?: JSONArray()
+                    AgentRun(it.optString("project"), it.optString("state"), it.optString("activity"),
+                        (0 until sim.length()).mapNotNull { k -> sim.optJSONObject(k) }.map { x -> x.optString("label") to x.optLong("until") })
+                }
+            }
+            val fin = s.optJSONArray("finished") ?: JSONArray()
+            val newDone = (0 until fin.length()).mapNotNull { fin.optJSONObject(it) }.map {
+                AgentDone(it.optInt("id"), it.optString("agent"), it.optString("project"), it.optString("summary"), it.optInt("secs"),
+                    it.optBoolean("failed"), it.optLong("at"), it.optBoolean("hold"), it.optLong("until"))
+            }
+            val clip = r.optJSONObject("c")
+            main.post {
+                if (gen == epoch) {
+                    asks = newAsks; runs = newRuns; done = newDone
+                    changed()
+                    fresh(newDone)
+                    clip?.let { clipIn(it) }
+                }
+            }
             offers(r.optJSONArray("o") ?: JSONArray())
         }
+    }
+
+    // Each finished turn once, even after a restart
+    private fun fresh(list: List<AgentDone>) {
+        val seen = prefs.sp.getLong(DONE_AT, 0L)
+        val unseen = list.filter { it.at > seen }
+        if (unseen.isEmpty()) return
+        prefs.sp.edit().putLong(DONE_AT, unseen.maxOf { it.at }).apply()
+        if (showDone) onDone?.invoke(unseen)
+    }
+
+    // Laptop clipboard, once per id
+    private fun clipIn(c: JSONObject) {
+        val id = c.optString("id")
+        val text = c.optString("text")
+        if (id.isEmpty() || text.isEmpty() || prefs.str(CLIP_ID, "") == id) return
+        prefs.set(CLIP_ID, id)
+        onClip?.invoke(text)
     }
 
     // New offers start once, withdrawn ones go
@@ -488,9 +547,11 @@ class Pc(private val context: Context, private val vault: Vault, private val pre
     }
 
     // seen: the whole request was on screen
-    fun decide(id: Int, decision: String, seen: Boolean = false) {
+    // similar: also the same tool and pattern for 10 minutes; old laptops allow once
+    fun decide(id: Int, decision: String, seen: Boolean = false, similar: Boolean = false) {
         val body = JSONObject().put("id", id).put("decision", decision)
         if (seen) body.put("seen", "all")
+        if (similar && decision == "allow") body.put("similar", true)
         out.execute { key()?.let { reach(it, "/phone/decide", body) } }
         asks = asks.filterNot { it.id == id }
         changed()
@@ -510,6 +571,41 @@ class Pc(private val context: Context, private val vault: Vault, private val pre
         out.execute { key()?.let { reach(it, "/phone/decide", body) } }
         asks = asks.filterNot { it.id == id }
         changed()
+    }
+
+    // Protocol 3: the finished agent continues with this text (after the device check)
+    fun replyDone(id: Int, text: String, sent: ((Boolean) -> Unit)? = null) = doneCall(id, JSONObject().put("done", id).put("reply", text.take(REPLY_MAX)), sent)
+
+    // Let it stop now; the card goes
+    fun dismissDone(id: Int) = doneCall(id, JSONObject().put("done", id).put("dismiss", true), null)
+
+    private fun doneCall(id: Int, body: JSONObject, sent: ((Boolean) -> Unit)?) {
+        out.execute {
+            val ok = key()?.let { reach(it, "/phone/decide", body) } != null
+            main.post { sent?.invoke(ok) }
+        }
+        done = done.filterNot { it.id == id }
+        changed()
+    }
+
+    // Phone clipboard or shared text to the laptop clipboard; false when away
+    fun clip(text: String, from: String = "clip"): Boolean {
+        if (!linked || text.isEmpty()) return false
+        send(JSONObject().put("clip", JSONObject().put("text", cut(text, CLIP_MAX)).put("from", from)))
+        return true
+    }
+
+    // At most max UTF-8 bytes, never half a character
+    private fun cut(s: String, max: Int): String {
+        if (s.toByteArray().size <= max) return s
+        var lo = 0
+        var hi = minOf(s.length, max)
+        while (lo < hi) {
+            val mid = (lo + hi + 1) / 2
+            if (s.substring(0, mid).toByteArray().size <= max) lo = mid else hi = mid - 1
+        }
+        if (lo > 0 && Character.isHighSurrogate(s[lo - 1])) lo--
+        return s.substring(0, lo)
     }
 
     // Fire and forget; dropped while away
@@ -658,6 +754,11 @@ class Pc(private val context: Context, private val vault: Vault, private val pre
         const val MAX = 500L * 1024 * 1024
         private const val SPARE = 50L * 1024 * 1024
         const val CHUNK = 384 * 1024
+        // Clipboard text each way, UTF-8 bytes
+        const val CLIP_MAX = 64 * 1024
+        const val REPLY_MAX = 4000
+        private const val DONE_AT = "pc.done.at"
+        private const val CLIP_ID = "pc.clip.id"
         // How often Wi-Fi is tried again while on the relay
         private const val LAN_RETRY = 3L * 60 * 1000
         private val RELAY_PATH = Regex("^(/[A-Za-z0-9_~-][A-Za-z0-9._~-]*)*/x/[0-9a-f]{32}$")
