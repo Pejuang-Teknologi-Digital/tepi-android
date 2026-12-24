@@ -72,6 +72,8 @@ class SessionsPage : Page() {
         "working" -> R.string.st_working
         "waiting" -> R.string.st_waiting
         "done" -> R.string.st_done
+        // Restored after a laptop restart
+        "idle" -> R.string.st_idle
         else -> R.string.st_ready
     })
 

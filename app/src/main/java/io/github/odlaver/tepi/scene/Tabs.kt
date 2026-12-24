@@ -376,6 +376,7 @@ class AgentsTab(host: Host, private val pc: Pc) : TabScene(host) {
                 "working" -> R.string.st_working
                 "waiting" -> R.string.st_waiting
                 "done" -> R.string.st_done
+                "idle" -> R.string.st_idle
                 else -> R.string.st_ready
             }))
         }

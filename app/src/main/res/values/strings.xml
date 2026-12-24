@@ -319,6 +319,7 @@
     <string name="st_waiting">waiting</string>
     <string name="st_done">done</string>
     <string name="st_ready">ready</string>
+    <string name="st_idle">idle</string>
     <string name="music_idle">Nothing is playing</string>
     <string name="open_player">Open player</string>
     <string name="tr_downloading">Downloading the translation model…</string>

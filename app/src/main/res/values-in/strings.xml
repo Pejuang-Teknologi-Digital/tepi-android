@@ -316,6 +316,7 @@
     <string name="st_waiting">menunggu</string>
     <string name="st_done">selesai</string>
     <string name="st_ready">siap</string>
+    <string name="st_idle">diam</string>
     <string name="music_idle">Tidak ada yang diputar</string>
     <string name="open_player">Buka pemutar</string>
     <string name="tr_downloading">Mengunduh model terjemahan…</string>
