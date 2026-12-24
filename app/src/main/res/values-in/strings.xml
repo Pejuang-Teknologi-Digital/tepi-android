@@ -234,10 +234,10 @@
     <string name="pc_notifs_sub">Notifikasi pesan ikut tampil di Tepi laptop</string>
     <string name="pc_otp">Kode ke laptop</string>
     <string name="pc_otp_sub">Kode verifikasi dari SMS, email, dan aplikasi bank, siap disalin di laptop</string>
-    <string name="pc_address">misal 192.168.1.5:52341</string>
+    <string name="pc_address">misal 192.168.1.5:52341 atau https://…/x/…</string>
     <string name="pc_code">XXXX-XXXX-XXXX</string>
     <string name="pc_pair">Sambungkan</string>
-    <string name="pc_bad">Alamat butuh port; kode terdiri dari 12 karakter</string>
+    <string name="pc_bad">Pakai ip:port atau alamat relay https://; kode terdiri dari 12 karakter</string>
     <string name="pc_failed">Gagal tersambung. Cek kode, Wi-Fi, dan firewall laptop</string>
     <string name="scan_qr">Pindai QR</string>
     <string name="qr_bad">QR ini bukan kode pasangan Tepi</string>
@@ -245,6 +245,8 @@
     <string name="pc_connected">Tersambung ke %1$s</string>
     <string name="pc_online">Tersambung lewat Wi-Fi, %1$s</string>
     <string name="pc_offline">Tidak terjangkau di %1$s. Laptop dan HP harus di Wi-Fi yang sama</string>
+    <string name="pc_online_relay">Tersambung lewat relay, %1$s</string>
+    <string name="pc_offline_relay">%1$s tidak terjangkau lewat Wi-Fi maupun relay. Pastikan laptop menyala dan online</string>
     <string name="agent_asks">%1$s minta %2$s</string>
     <string name="allow">Izinkan</string>
     <string name="deny">Tolak</string>

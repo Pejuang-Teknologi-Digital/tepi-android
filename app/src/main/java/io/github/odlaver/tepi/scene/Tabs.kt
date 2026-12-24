@@ -351,7 +351,7 @@ class AgentsTab(host: Host, private val pc: Pc) : TabScene(host) {
     // Key check is slow: once per laptop
     private var known = ""
     override fun tab(): Boolean {
-        val at = pc.host
+        val at = pc.where
         if (at != known && pc.paired) known = at
         return at.isNotEmpty() && at == known
     }

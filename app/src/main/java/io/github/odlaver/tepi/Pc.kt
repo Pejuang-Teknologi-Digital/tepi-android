@@ -6,6 +6,9 @@ import android.content.ContentValues
 import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
@@ -31,8 +34,10 @@ import javax.crypto.spec.SecretKeySpec
 // brief: key is whole; cut: detail isn't
 class AgentAsk(val id: Int, val agent: String, val project: String, val tool: String, val key: String, val note: String, val detail: String, val flags: List<String>, val brief: Boolean, val cut: Boolean)
 class AgentRun(val project: String, val state: String, val activity: String)
+// Pairing QR: LAN addresses, relay base, or both
+class PairLink(val hosts: List<String>, val relay: String, val code: String)
 
-// Tepi on the laptop, over Wi-Fi
+// Tepi on the laptop, over Wi-Fi or through the relay
 class Pc(private val context: Context, private val vault: Vault, private val prefs: Prefs, private val changed: () -> Unit) {
     private val main = Handler(Looper.getMainLooper())
     private val rng = SecureRandom()
@@ -71,9 +76,21 @@ class Pc(private val context: Context, private val vault: Vault, private val pre
     // File sent; null when failed
     var onSent: ((Move, Parcel?) -> Unit)? = null
 
+    // LAN ip:port, may be empty
     val host get() = prefs.str("pc.host", "")
+    // https relay base, may be empty
+    val relay get() = prefs.str("pc.relay", "")
+    // For display: LAN address, else the relay's domain
+    val where get() = host.ifEmpty { relayHost }
+    val relayHost get() = relayName(relay)
     val name get() = prefs.str("pc.name", "")
-    val paired get() = vault.has("pc.key") && host.isNotEmpty()
+    val paired get() = vault.has("pc.key") && (host.isNotEmpty() || relay.isNotEmpty())
+    // Last answer came through the relay
+    @Volatile var relayed = false
+        private set
+    // While on the relay: next time to try Wi-Fi again
+    @Volatile private var lanAt = 0L
+    private var watch: ConnectivityManager.NetworkCallback? = null
     // Off with the master switch
     val linked get() = on && paired
     var sendNotifs: Boolean
@@ -117,16 +134,20 @@ class Pc(private val context: Context, private val vault: Vault, private val pre
         return String(c.doFinal(all, 16, all.size - 16))
     }
 
-    // Signed, sealed POST; null on any failure
-    private fun call(k: ByteArray, host: String, path: String, body: JSONObject, timeout: Int = 8000, gen: Int = 0): JSONObject? {
+    // Signed, sealed POST to base + path; null on any failure (relay 502/503 too).
+    // The MAC covers the /phone/... path only, never the relay prefix.
+    // quick: LAN try with a relay behind it, give up fast
+    private fun call(k: ByteArray, base: String, path: String, body: JSONObject, timeout: Int = 8000, gen: Int = 0, quick: Boolean = false): JSONObject? {
         return try {
             val text = seal(k, body.toString())
             val time = System.currentTimeMillis().toString()
             val nonce = ByteArray(16).also { rng.nextBytes(it) }.joinToString("") { "%02x".format(it) }
-            val c = URL("http://$host$path").openConnection() as HttpURLConnection
+            val far = base.startsWith("https://")
+            val c = URL(base + path).openConnection() as HttpURLConnection
             c.requestMethod = "POST"
-            c.connectTimeout = 5000
-            c.readTimeout = timeout
+            c.connectTimeout = if (far) 10_000 else if (quick) 1500 else 5000
+            // Relay adds a hop; still well under Cloudflare's 100 s
+            c.readTimeout = if (far) timeout + 10_000 else timeout
             c.doOutput = true
             c.setRequestProperty("X-Tepi-Time", time)
             c.setRequestProperty("X-Tepi-Nonce", nonce)
@@ -148,43 +169,142 @@ class Pc(private val context: Context, private val vault: Vault, private val pre
         } catch (_: Exception) { null }
     }
 
-    // Same Wi-Fi only
-    fun pair(hostPort: String, code: String): Boolean {
-        val h = hostPort.trim()
-        val ip = h.substringBefore(':')
-        if (!isLan(ip)) return false
+    // Routes in order: LAN first when it may be near, then the relay
+    private fun routes(): List<String> {
+        val lan = host.takeIf { it.isNotEmpty() }?.let { "http://$it" }
+        val rel = relay.takeIf { it.isNotEmpty() }
+        if (lan == null || rel == null) return listOfNotNull(lan, rel)
+        if (!nearby()) return listOf(rel)
+        // On the relay: Wi-Fi again now and then
+        return if (!relayed || System.currentTimeMillis() >= lanAt) listOf(lan, rel) else listOf(rel)
+    }
+
+    // Any route that answers; remembers which one did
+    private fun reach(k: ByteArray, path: String, body: JSONObject, timeout: Int = 8000, gen: Int = 0): JSONObject? {
+        val both = host.isNotEmpty() && relay.isNotEmpty()
+        for (base in routes()) {
+            if (gen > 0 && gen != epoch) return null
+            val far = base.startsWith("https://")
+            val r = call(k, base, path, body, timeout, gen, quick = both && !far)
+            if (r != null) { took(far); return r }
+            if (!far && both) lanAt = System.currentTimeMillis() + LAN_RETRY
+        }
+        return null
+    }
+
+    private fun took(far: Boolean) {
+        if (!far) lanAt = 0L
+        if (relayed != far) { relayed = far; main.post { changed() } }
+    }
+
+    // Wi-Fi or cable could hold the laptop; unknown counts as yes
+    private fun nearby(): Boolean {
+        return try {
+            val cm = context.getSystemService(ConnectivityManager::class.java) ?: return true
+            val net = cm.activeNetwork ?: return false
+            val caps = cm.getNetworkCapabilities(net) ?: return true
+            caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) || caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) ||
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
+        } catch (_: Exception) { true }
+    }
+
+    // Network changed: try Wi-Fi at once; a dead LAN poll is cut
+    private fun watchNet(want: Boolean) {
+        val cm = context.getSystemService(ConnectivityManager::class.java) ?: return
+        try {
+            if (!want) { watch?.let { cm.unregisterNetworkCallback(it) }; watch = null; return }
+            if (watch != null || host.isEmpty() || relay.isEmpty()) return
+            val cb = object : ConnectivityManager.NetworkCallback() {
+                override fun onAvailable(network: Network) { lanAt = 0L; wake() }
+                override fun onLost(network: Network) {
+                    lanAt = 0L
+                    synchronized(gate) {
+                        if (on && !relayed) poll?.let { c -> Thread({ c.disconnect() }, "cut").start() }
+                        lit = true
+                        gate.notifyAll()
+                    }
+                }
+            }
+            cm.registerDefaultNetworkCallback(cb)
+            watch = cb
+        } catch (_: Exception) { }
+    }
+
+    private fun pairAt(k: ByteArray, base: String, quick: Boolean): JSONObject? =
+        call(k, base, "/phone/pair", JSONObject().put("device", Build.MODEL), quick = quick)?.takeIf { it.optBoolean("ok") }
+
+    // LAN addresses first, then the relay; both kept
+    fun pairAny(hosts: List<String>, relayBase: String, code: String): Boolean {
+        val lans = hosts.mapNotNull { lanOf(it) }.take(3)
+        val rel = if (relayBase.isEmpty()) "" else relayOf(relayBase) ?: return false
+        if (lans.isEmpty() && rel.isEmpty()) return false
         val k = derive(code)
-        val r = call(k, h, "/phone/pair", JSONObject().put("device", Build.MODEL)) ?: return false
-        if (!r.optBoolean("ok")) return false
+        var lan = ""
+        var r: JSONObject? = null
+        for (h in lans) {
+            r = pairAt(k, "http://$h", rel.isNotEmpty())
+            if (r != null) { lan = h; break }
+        }
+        var far = false
+        if (r == null && rel.isNotEmpty()) {
+            r = pairAt(k, rel, false)
+            // LAN address kept unproven; Wi-Fi is tried again later
+            if (r != null) { lan = lans.firstOrNull() ?: ""; far = true }
+        }
+        if (r == null) return false
         vault.put("pc.key", Base64.encodeToString(k, Base64.NO_WRAP))
-        prefs.set("pc.host", h)
+        prefs.set("pc.host", lan)
+        prefs.set("pc.relay", rel)
         prefs.set("pc.name", r.optString("pc"))
+        relayed = far
+        lanAt = if (far) System.currentTimeMillis() + LAN_RETRY else 0L
         // The master switch starts it later
         if (prefs.enabled) start()
         return true
     }
 
-    // Several laptop addresses: first that answers
-    fun pairAny(hosts: List<String>, code: String): Boolean = hosts.any { pair(it, code) }
-
-    // tepi://pair?a=ip:port,ip:port&c=CODE, private addresses only
-    fun parseLink(raw: String?): Pair<List<String>, String>? {
+    // tepi://pair?a=ip:port,ip:port&r=<https relay base>&c=CODE; a= private addresses only
+    fun parseLink(raw: String?): PairLink? {
         if (raw == null) return null
         val uri = try { Uri.parse(raw.trim()) } catch (_: Exception) { return null }
         if (uri.scheme != "tepi" || uri.host != "pair") return null
         val code = uri.getQueryParameter("c")?.trim()?.uppercase() ?: return null
         if (!Regex("^[A-Z0-9]{4}-?[A-Z0-9]{4}-?[A-Z0-9]{4}$").matches(code)) return null
-        val hosts = (uri.getQueryParameter("a") ?: "").split(',').map { it.trim() }.filter { h ->
-            val port = h.substringAfter(':', "").toIntOrNull()
-            isLan(h.substringBefore(':')) && port != null && port in 1..65535
-        }.take(3)
-        return if (hosts.isEmpty()) null else hosts to code
+        val hosts = (uri.getQueryParameter("a") ?: "").split(',').mapNotNull { lanOf(it) }.take(3)
+        val rel = uri.getQueryParameter("r")?.let { relayOf(it) } ?: ""
+        return if (hosts.isEmpty() && rel.isEmpty()) null else PairLink(hosts, rel, code)
     }
+
+    // ip:port on a private range, or null
+    fun lanOf(raw: String): String? {
+        val h = raw.trim()
+        val port = h.substringAfter(':', "").toIntOrNull() ?: return null
+        return if (isLan(h.substringBefore(':')) && port in 1..65535) h else null
+    }
+
+    // https://domain[:port]/.../x/<32 hex>, no credentials, query or fragment; normalized or null
+    fun relayOf(raw: String): String? {
+        val u = try { java.net.URI(raw.trim().trimEnd('/')) } catch (_: Exception) { return null }
+        if (!"https".equals(u.scheme, ignoreCase = true)) return null
+        if (u.rawUserInfo != null || u.rawQuery != null || u.rawFragment != null) return null
+        val h = u.host?.lowercase() ?: return null
+        if (!Regex("^[a-z0-9-]+([.][a-z0-9-]+)+$").matches(h)) return null
+        val path = u.rawPath ?: return null
+        if (!RELAY_PATH.matches(path)) return null
+        val port = when (u.port) { -1 -> ""; in 1..65535 -> ":${u.port}"; else -> return null }
+        return "https://$h$port$path"
+    }
+
+    private fun relayName(base: String): String =
+        if (base.isEmpty()) "" else try { java.net.URI(base).host ?: "" } catch (_: Exception) { "" }
 
     fun forget() {
         stop()
         vault.put("pc.key", null)
         prefs.set("pc.host", "")
+        prefs.set("pc.relay", "")
+        relayed = false
+        lanAt = 0L
         prefs.set("pc.name", "")
         shareTarget(false)
         synchronized(iconsSent) { iconsSent.clear() }
@@ -211,6 +331,7 @@ class Pc(private val context: Context, private val vault: Vault, private val pre
             // A thread still leaving takes over
             if (thread == null) thread = Thread({ serve() }, "pc").apply { isDaemon = true; start() }
         }
+        watchNet(true)
         shareTarget(true)
     }
 
@@ -224,6 +345,7 @@ class Pc(private val context: Context, private val vault: Vault, private val pre
             poll?.let { c -> Thread({ c.disconnect() }, "cut").start() }
             poll = null
         }
+        watchNet(false)
         asks = emptyList()
         runs = emptyList()
     }
@@ -265,7 +387,7 @@ class Pc(private val context: Context, private val vault: Vault, private val pre
                 synchronized(gate) { if (gen == epoch) { on = false; online = false } }
                 return
             }
-            val r = call(k, host, "/phone/events", JSONObject().put("since", since), 32000, gen)
+            val r = reach(k, "/phone/events", JSONObject().put("since", since), 32000, gen)
             if (r == null) {
                 fails++
                 if (mark(gen, false)) main.post { changed() }
@@ -351,7 +473,7 @@ class Pc(private val context: Context, private val vault: Vault, private val pre
     fun decide(id: Int, decision: String, seen: Boolean = false) {
         val body = JSONObject().put("id", id).put("decision", decision)
         if (seen) body.put("seen", "all")
-        out.execute { key()?.let { call(it, host, "/phone/decide", body) } }
+        out.execute { key()?.let { reach(it, "/phone/decide", body) } }
         asks = asks.filterNot { it.id == id }
         changed()
     }
@@ -360,7 +482,7 @@ class Pc(private val context: Context, private val vault: Vault, private val pre
     private fun send(body: JSONObject) {
         if (!linked) return
         val gen = epoch
-        out.execute { if (gen == epoch) key()?.let { call(it, host, "/phone/push", body) } }
+        out.execute { if (gen == epoch) key()?.let { reach(it, "/phone/push", body) } }
     }
 
     // Every 5%, plug changes, low end
@@ -426,7 +548,7 @@ class Pc(private val context: Context, private val vault: Vault, private val pre
             while (n < CHUNK) { val r = s.read(buf, n, CHUNK - n); if (r <= 0) break; n += r }
             val body = JSONObject().put("id", id).put("name", m.name).put("size", m.size).put("offset", off).put("data", Base64.encodeToString(buf, 0, n, Base64.NO_WRAP))
             var r: JSONObject? = null
-            for (attempt in 0 until 3) { if (m.stop) return false; r = call(k, host, "/phone/put", body, 20000); if (r != null) break }
+            for (attempt in 0 until 3) { if (m.stop) return false; r = reach(k, "/phone/put", body, 20000); if (r != null) break }
             if (r == null || !r.optBoolean("ok") || (n == 0 && m.size > 0)) return false
             off += n
             m.sent = off
@@ -439,7 +561,7 @@ class Pc(private val context: Context, private val vault: Vault, private val pre
         var off = 0L
         while (true) {
             var r: JSONObject? = null
-            for (attempt in 0 until 3) { if (m.stop) return false; r = call(k, host, "/phone/get", JSONObject().put("id", id).put("offset", off), 20000); if (r != null) break }
+            for (attempt in 0 until 3) { if (m.stop) return false; r = reach(k, "/phone/get", JSONObject().put("id", id).put("offset", off), 20000); if (r != null) break }
             if (r == null || !r.optBoolean("ok")) return false
             val data = Base64.decode(r.optString("data"), Base64.NO_WRAP)
             os.write(data)
@@ -456,7 +578,7 @@ class Pc(private val context: Context, private val vault: Vault, private val pre
         try {
             if (!tmp.outputStream().use { fetch(k, id, m, it) }) return null
             val shelf = Shelf(context)
-            return shelf.addFile(Uri.fromFile(tmp), m.peer.ifEmpty { host })?.let { shelf.uriOf(it) }
+            return shelf.addFile(Uri.fromFile(tmp), m.peer.ifEmpty { where })?.let { shelf.uriOf(it) }
         } catch (_: Exception) { return null } finally { tmp.delete() }
     }
 
@@ -502,5 +624,8 @@ class Pc(private val context: Context, private val vault: Vault, private val pre
         const val MAX = 500L * 1024 * 1024
         private const val SPARE = 50L * 1024 * 1024
         const val CHUNK = 384 * 1024
+        // How often Wi-Fi is tried again while on the relay
+        private const val LAN_RETRY = 3L * 60 * 1000
+        private val RELAY_PATH = Regex("^(/[A-Za-z0-9_~-][A-Za-z0-9._~-]*)*/x/[0-9a-f]{32}$")
     }
 }

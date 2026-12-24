@@ -13,8 +13,9 @@ android {
         applicationId = "io.github.odlaver.tepi"
         minSdk = 26
         targetSdk = 36
-        versionCode = 30
-        versionName = "2.6.1"
+        versionCode = 31
+        // Pejuang Teknologi Digital fork: relay support
+        versionName = "2.6.1-ptd.1"
     }
 
     // Only the languages Tepi speaks
@@ -35,14 +36,15 @@ android {
         }
     }
 
-    // Publisher key lives outside the repo
-    val store = providers.gradleProperty("TEPI_STORE").orNull
+    // Publisher key lives outside the repo; alias and key password are optional (CI passes them)
+    fun prop(name: String) = providers.gradleProperty(name).orNull?.takeIf { it.isNotBlank() }
+    val store = prop("TEPI_STORE")
     signingConfigs {
         if (store != null) create("tepi") {
             storeFile = file(store)
             storePassword = providers.gradleProperty("TEPI_STORE_PASSWORD").get()
-            keyAlias = "tepi"
-            keyPassword = providers.gradleProperty("TEPI_STORE_PASSWORD").get()
+            keyAlias = prop("TEPI_KEY_ALIAS") ?: "tepi"
+            keyPassword = prop("TEPI_KEY_PASSWORD") ?: providers.gradleProperty("TEPI_STORE_PASSWORD").get()
         }
     }
 

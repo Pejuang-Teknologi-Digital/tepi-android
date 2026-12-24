@@ -236,10 +236,10 @@
     <string name="pc_notifs_sub">Message notifications also show in Tepi on the laptop</string>
     <string name="pc_otp">Codes to the laptop</string>
     <string name="pc_otp_sub">Verification codes from SMS, email, and banking apps, ready to copy on the laptop</string>
-    <string name="pc_address">e.g. 192.168.1.5:52341</string>
+    <string name="pc_address">e.g. 192.168.1.5:52341 or https://…/x/…</string>
     <string name="pc_code">XXXX-XXXX-XXXX</string>
     <string name="pc_pair">Connect</string>
-    <string name="pc_bad">Address needs a port; the code has 12 characters</string>
+    <string name="pc_bad">Use ip:port or an https:// relay address; the code has 12 characters</string>
     <string name="pc_failed">Could not pair. Check the code, the Wi-Fi, and the laptop firewall</string>
     <string name="scan_qr">Scan QR</string>
     <string name="qr_bad">This QR isn\'t a Tepi pairing code</string>
@@ -247,6 +247,8 @@
     <string name="pc_connected">Connected to %1$s</string>
     <string name="pc_online">Connected over Wi-Fi, %1$s</string>
     <string name="pc_offline">Out of reach at %1$s. Laptop and phone must share one Wi-Fi</string>
+    <string name="pc_online_relay">Connected over relay, %1$s</string>
+    <string name="pc_offline_relay">Out of reach at %1$s, over Wi-Fi and relay. Is the laptop on and online?</string>
     <string name="agent_asks">%1$s wants %2$s</string>
     <string name="allow">Allow</string>
     <string name="deny">Deny</string>
