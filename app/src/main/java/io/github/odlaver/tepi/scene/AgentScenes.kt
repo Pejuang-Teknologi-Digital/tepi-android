@@ -44,7 +44,11 @@ class AgentScene(host: Host, private val pc: Pc) : Scene(host) {
         ask = it
         count = all.size
         if (it == null) return null
-        title = host.ctx.getString(R.string.agent_asks, it.agent, it.tool) + if (count > 1) "  +${count - 1}" else ""
+        title = when {
+            it.question -> host.ctx.getString(R.string.agent_question, it.agent)
+            it.isPlan -> host.ctx.getString(R.string.agent_plan, it.agent)
+            else -> host.ctx.getString(R.string.agent_asks, it.agent, it.tool)
+        } + if (count > 1) "  +${count - 1}" else ""
         meta = listOf(it.project, it.note).filter { s -> s.isNotEmpty() }.joinToString(" · ")
         flags = it.flags.joinToString(" · ")
         return it
@@ -54,7 +58,12 @@ class AgentScene(host: Host, private val pc: Pc) : Scene(host) {
     private fun body(ask: AgentAsk, w: Float): StaticLayout {
         mono.color = ui.bodyInk.color
         mono.textSize = ui.sp(11f)
-        return block.of(ask.key.ifEmpty { ask.detail }, mono, (w - ui.s24).toInt())
+        val shown = when {
+            ask.question -> ask.questions[0].question
+            ask.isPlan -> ask.plan.ifEmpty { ask.detail }
+            else -> ask.key.ifEmpty { ask.detail }
+        }
+        return block.of(shown, mono, (w - ui.s24).toInt())
     }
 
     override fun panelHeight(w: Float): Float {
@@ -85,6 +94,11 @@ class AgentScene(host: Host, private val pc: Pc) : Scene(host) {
         if (flags.isNotEmpty()) { ui.text(c, flags, ui.small, r.left, y + ui.dp(13f), r.width(), a); y += ui.dp(16f) }
         y += ui.s12
         ui.button(c, taps.slot(ui, DENY, r, y, 0, 2), host.ctx.getString(R.string.deny), a, false, Icon.Close)
+        // Questions and plans: answered on the full page
+        if (it.question || it.isPlan) {
+            ui.button(c, taps.slot(ui, READ, r, y, 1, 2), host.ctx.getString(if (it.question) R.string.ask_answer else R.string.plan_read), a, true, Icon.Eye)
+            return
+        }
         // Nobody allows what the card cannot show
         val whole = it.brief && l.getEllipsisCount(l.lineCount - 1) == 0
         val go = taps.slot(ui, if (whole) ALLOW else READ, r, y, 1, 2)

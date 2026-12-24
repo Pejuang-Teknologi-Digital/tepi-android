@@ -375,7 +375,13 @@ class Section : Page() {
         row(g, getString(R.string.pc_send_files), getString(R.string.pc_send_files_sub), icon = Icon.Send, key = "pc.files") { startActivity(Intent(this, PickSendActivity::class.java)) }
         label(getString(R.string.pc_share))
         val s = group()
-        toggle(s, getString(R.string.pc_notifs), getString(R.string.pc_notifs_sub), pc.sendNotifs, key = "pc.notifs") { pc.sendNotifs = it }
+        lateinit var apps: LinearLayout
+        toggle(s, getString(R.string.pc_notifs), getString(R.string.pc_notifs_sub), pc.sendNotifs, key = "pc.notifs") { pc.sendNotifs = it; reveal(apps, it) }
+        // Which apps, e.g. Telegram off when its desktop app runs on the laptop
+        apps = under(s, pc.sendNotifs)
+        val off = PcFilter.blocked(prefs).size
+        row(apps, getString(R.string.pc_notif_apps), if (off == 0) getString(R.string.pc_notif_apps_all) else resources.getQuantityString(R.plurals.pc_notif_apps_off, off, off),
+            key = "pc.notifs.apps") { startActivity(Intent(this, PcApps::class.java)) }
         toggle(s, getString(R.string.pc_otp), getString(R.string.pc_otp_sub), pc.sendOtp, key = "pc.otp") { pc.sendOtp = it }
         addButton(button(getString(R.string.disconnect), false) {
             confirm(getString(R.string.pc_forget, name), getString(R.string.pc_forget_sub), getString(R.string.disconnect)) { pc.forget(); open = null; rebuild() }

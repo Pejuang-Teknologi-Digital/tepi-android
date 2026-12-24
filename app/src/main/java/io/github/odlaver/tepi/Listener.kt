@@ -597,7 +597,7 @@ class Listener : NotificationListenerService() {
         val x = sbn.notification.extras
         val parts = listOf(x.getCharSequence(Notification.EXTRA_TITLE), x.getCharSequence(Notification.EXTRA_TEXT), x.getCharSequence(Notification.EXTRA_BIG_TEXT),
             lastBundle(sbn.notification)?.getCharSequence("text"), sbn.notification.tickerText).mapNotNull { it?.toString() }.distinct()
-        val code = Otp.find(parts.joinToString("\n"))
+        val code = Otp.find(parts.joinToString("\n"), sbn.packageName, x.getCharSequence(Notification.EXTRA_TITLE)?.toString() ?: "")
         if (code == null) {
             if (mask != null && parts.any { it == mask }) prefs.sp.edit().putLong(OTP_MASKED, System.currentTimeMillis()).apply()
             return null
@@ -645,6 +645,9 @@ class Listener : NotificationListenerService() {
         if (mine(n)) return
         val (title, text) = chat(n)
         if (title.isEmpty() && text.isEmpty()) return
+        // Per-app choice; one-time codes go by their own switch
+        PcFilter.saw(prefs, sbn.packageName)
+        if (!PcFilter.allowed(prefs, sbn.packageName)) return
         if (!sentPc.fresh(sbn, title, text, conv(n, title))) return
         val app = appLabel(sbn.packageName)
         if (forwarded.size > 500) forwarded.clear()

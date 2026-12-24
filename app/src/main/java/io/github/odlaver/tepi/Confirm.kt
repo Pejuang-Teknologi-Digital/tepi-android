@@ -14,6 +14,7 @@ class Confirm : Activity() {
         val id = intent.getIntExtra(ID, -1)
         val what = intent.getStringExtra(WHAT).orEmpty()
         val seen = intent.getBooleanExtra(SEEN, false)
+        val plan = intent.getBooleanExtra(PLAN, false)
         val pc = Listener.instance?.pc
         if (id < 0 || pc == null) { finish(); return }
         if (Build.VERSION.SDK_INT < 29) { if (savedInstanceState == null) lockScreen(what); return }
@@ -24,7 +25,7 @@ class Confirm : Activity() {
         else @Suppress("DEPRECATION") b.setDeviceCredentialAllowed(true)
         b.build().authenticate(CancellationSignal(), mainExecutor, object : BiometricPrompt.AuthenticationCallback() {
             override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult?) {
-                pc.decide(id, "allow", seen)
+                if (plan) pc.plan(id, true) else pc.decide(id, "allow", seen)
                 finish()
             }
             override fun onAuthenticationError(code: Int, msg: CharSequence?) = finish()
@@ -45,7 +46,10 @@ class Confirm : Activity() {
         @Suppress("DEPRECATION")
         super.onActivityResult(requestCode, resultCode, data)
         val id = intent.getIntExtra(ID, -1)
-        if (requestCode == 1 && resultCode == RESULT_OK && id >= 0) Listener.instance?.pc?.decide(id, "allow", intent.getBooleanExtra(SEEN, false))
+        val pc = Listener.instance?.pc
+        if (requestCode == 1 && resultCode == RESULT_OK && id >= 0 && pc != null) {
+            if (intent.getBooleanExtra(PLAN, false)) pc.plan(id, true) else pc.decide(id, "allow", intent.getBooleanExtra(SEEN, false))
+        }
         finish()
     }
 
@@ -56,5 +60,7 @@ class Confirm : Activity() {
         const val ID = "id"
         const val WHAT = "what"
         const val SEEN = "seen"
+        // Approve a plan instead of allowing a request
+        const val PLAN = "plan"
     }
 }

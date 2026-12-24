@@ -32,7 +32,14 @@ import javax.crypto.spec.PBEKeySpec
 import javax.crypto.spec.SecretKeySpec
 
 // brief: key is whole; cut: detail isn't
-class AgentAsk(val id: Int, val agent: String, val project: String, val tool: String, val key: String, val note: String, val detail: String, val flags: List<String>, val brief: Boolean, val cut: Boolean)
+// kind: permission, question (AskUserQuestion), plan (ExitPlanMode); laptop protocol 2+
+class AgentAsk(val id: Int, val agent: String, val project: String, val tool: String, val key: String, val note: String, val detail: String, val flags: List<String>, val brief: Boolean, val cut: Boolean,
+    val kind: String = "permission", val questions: List<AskQuestion> = emptyList(), val plan: String = "", val planCut: Boolean = false) {
+    val question get() = kind == "question" && questions.isNotEmpty()
+    val isPlan get() = kind == "plan"
+}
+class AskOption(val label: String, val description: String)
+class AskQuestion(val question: String, val header: String, val multi: Boolean, val options: List<AskOption>)
 class AgentRun(val project: String, val state: String, val activity: String)
 // Pairing QR: LAN addresses, relay base, or both
 class PairLink(val hosts: List<String>, val relay: String, val code: String)
@@ -408,6 +415,8 @@ class Pc(private val context: Context, private val vault: Vault, private val pre
             since = r.optInt("v", since)
             val s = r.optJSONObject("s") ?: JSONObject()
             val a = s.optJSONArray("approvals") ?: JSONArray()
+            // Protocol 2: questions and plans with real answers
+            val rich = s.optInt("pv", 1) >= 2
             val newAsks = (0 until a.length()).map { i ->
                 val o = a.getJSONObject(i)
                 val fl = o.optJSONArray("flags")
@@ -416,8 +425,17 @@ class Pc(private val context: Context, private val vault: Vault, private val pre
                 val full = o.optString("detail")
                 // Before 2.6.6 laptops sent a summary
                 val brief = !long && (o.has("cut") || full.isEmpty() || full == short)
+                val kind = if (rich) o.optString("kind", "permission") else "permission"
+                val qs = o.optJSONArray("questions")?.let { arr ->
+                    (0 until arr.length()).mapNotNull { arr.optJSONObject(it) }.map { q ->
+                        val ops = q.optJSONArray("options") ?: JSONArray()
+                        AskQuestion(q.optString("question"), q.optString("header"), q.optBoolean("multiSelect"),
+                            (0 until ops.length()).mapNotNull { ops.optJSONObject(it) }.map { op -> AskOption(op.optString("label"), op.optString("description")) })
+                    }.filter { it.question.isNotEmpty() }
+                } ?: emptyList()
                 AgentAsk(o.optInt("id"), o.optString("agent"), o.optString("project"), o.optString("tool"), short, o.optString("note"),
-                    full, if (fl == null) emptyList() else (0 until fl.length()).map { fl.optString(it) }, brief, o.optBoolean("cut", long))
+                    full, if (fl == null) emptyList() else (0 until fl.length()).map { fl.optString(it) }, brief, o.optBoolean("cut", long),
+                    kind, qs, o.optString("plan"), o.optBoolean("planCut"))
             }
             val ss = s.optJSONArray("sessions") ?: JSONArray()
             val newRuns = (0 until ss.length()).map { i -> ss.getJSONObject(i).let { AgentRun(it.optString("project"), it.optString("state"), it.optString("activity")) } }
@@ -473,6 +491,22 @@ class Pc(private val context: Context, private val vault: Vault, private val pre
     fun decide(id: Int, decision: String, seen: Boolean = false) {
         val body = JSONObject().put("id", id).put("decision", decision)
         if (seen) body.put("seen", "all")
+        out.execute { key()?.let { reach(it, "/phone/decide", body) } }
+        asks = asks.filterNot { it.id == id }
+        changed()
+    }
+
+    // Protocol 2: answers by question text
+    fun answer(id: Int, answers: Map<String, String>) = reply(id, JSONObject().put("answers", JSONObject().apply { for ((q, v) in answers) put(q, v) }))
+
+    // Approve the plan, or keep planning with feedback
+    fun plan(id: Int, approve: Boolean, feedback: String = "") = reply(id, JSONObject().put("approve", approve).apply { if (!approve) put("feedback", feedback) })
+
+    // Leave it to the terminal prompt
+    fun terminal(id: Int) = reply(id, JSONObject().put("terminal", true))
+
+    private fun reply(id: Int, body: JSONObject) {
+        body.put("id", id)
         out.execute { key()?.let { reach(it, "/phone/decide", body) } }
         asks = asks.filterNot { it.id == id }
         changed()

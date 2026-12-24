@@ -82,6 +82,10 @@
             android:exported="false" />
 
         <activity
+            android:name=".PcApps"
+            android:exported="false" />
+
+        <activity
             android:name=".BannerApps"
             android:exported="false" />
 
